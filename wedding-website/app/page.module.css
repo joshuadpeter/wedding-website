@@ -950,6 +950,7 @@
   .nav .navLink {
     color: var(--color-dusty-blue);
     font-weight: 600;
+    font-size: var(--text-sm); /* bumped up from xs */
   }
 }
 
@@ -1000,8 +1001,8 @@
   }
 
   .navLink {
-    font-size: 0.65rem;
-    padding: 0.3rem 0.4rem;
+    font-size: 0.75rem;
+    padding: 0.35rem 0.5rem;
   }
 }
 
