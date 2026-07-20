@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 import LandingClient from './LandingClient';
 import type { Database } from '@/lib/database.types';
 
-export const revalidate = 60; // Revalidate every 60 seconds at most, or on demand via Server Actions
+export const dynamic = 'force-dynamic'; // Always server-render fresh — token in ?t= must never be cached away
 
 type WeddingInfoRow = Database['public']['Tables']['wedding_info']['Row'];
 export type WeddingInfoMap = Record<string, WeddingInfoRow>;
