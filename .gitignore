@@ -22,6 +22,7 @@ wedding-website/.pnpm-debug.log*
 wedding-website/.env
 wedding-website/.env.local
 wedding-website/.env.*.local
+# .env.example is intentionally NOT ignored — it has placeholder values only
 
 # ── Vercel ───────────────────────────────────────────────────
 wedding-website/.vercel
