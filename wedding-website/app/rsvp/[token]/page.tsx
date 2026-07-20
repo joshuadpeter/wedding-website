@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { cookies } from 'next/headers';
 import { supabaseAdmin } from '@/lib/supabase';
 import RSVPClient from './RSVPClient';
 
@@ -55,6 +56,17 @@ export default async function RSVPPage({ params }: Props) {
 
   // Atomically increment access count
   await supabaseAdmin.rpc('increment_access_count', { guest_id: guest.id });
+
+  // Set a persistent cookie so the landing page shows personalised content
+  // even when the guest navigates without ?t= in the URL
+  const cookieStore = await cookies();
+  cookieStore.set('guest_token', token, {
+    httpOnly: false,
+    secure: true,
+    sameSite: 'lax',
+    maxAge: 60 * 60 * 24 * 180, // 180 days
+    path: '/',
+  });
 
   // Fetch dynamic wedding info
   const { data: infoList } = await supabaseAdmin

@@ -1,4 +1,5 @@
 import { createClient } from '@/utils/supabase/server';
+import { cookies } from 'next/headers';
 import LandingClient from './LandingClient';
 import type { Database } from '@/lib/database.types';
 
@@ -22,14 +23,20 @@ export default async function Home(props: { searchParams: Promise<{ t?: string }
     return acc;
   }, {} as WeddingInfoMap);
 
-  // If a guest token is provided, look up their ceremony_invited status
-  let ceremonyInvited = true; // Default for public visitors (no token)
+  // If a guest token is provided (URL param or persistent cookie), look up their status
+  let ceremonyInvited = true;
   let isInvitedGuest = false;
-  if (searchParams.t) {
+
+  // Prefer ?t= URL param, fall back to cookie set at RSVP time
+  const cookieStore = await cookies();
+  const tokenFromCookie = cookieStore.get('guest_token')?.value;
+  const guestToken = searchParams.t || tokenFromCookie;
+
+  if (guestToken) {
     const { data: guest } = await supabase
       .from('guests')
       .select('ceremony_invited')
-      .eq('invite_token', searchParams.t)
+      .eq('invite_token', guestToken)
       .eq('is_active', true)
       .single();
     
