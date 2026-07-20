@@ -312,10 +312,11 @@ graph TB
 - [ ] **Lighthouse Audit** — Performance and accessibility targeting 90+ scores.
 
 #### 🟢 Deployment
-- [ ] Configure production Supabase with all schema changes
-- [ ] Deploy Next.js app to Vercel
+- [x] Configure production Supabase with all schema changes
+- [x] Deploy Next.js app to Vercel — site is live
+- [x] Version control — private GitHub repo at `joshuadpeter/wedding-website`, SSH, initial commit `86cd172`
 - [ ] Set up custom domain (if desired)
-- [ ] Configure production environment variables
+- [ ] Configure production environment variables (done via Vercel dashboard)
 
 ---
 
