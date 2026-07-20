@@ -940,6 +940,16 @@
     transform: translateX(-50%);
     flex-direction: row;
     border-radius: var(--radius-pill);
+    /* More opaque on mobile so it's visible over hero images */
+    background: rgba(255, 252, 248, 0.92);
+    border-color: rgba(180, 160, 140, 0.35);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.18);
+  }
+
+  /* Darker text so links are legible on the opaque mobile pill */
+  .nav .navLink {
+    color: var(--color-dusty-blue);
+    font-weight: 600;
   }
 }
 
