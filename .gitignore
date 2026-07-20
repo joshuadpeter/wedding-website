@@ -1,0 +1,47 @@
+# ── Next.js App ─────────────────────────────────────────────
+wedding-website/node_modules/
+wedding-website/.next/
+wedding-website/out/
+wedding-website/build/
+wedding-website/.pnp
+wedding-website/.pnp.*
+wedding-website/.yarn/*
+!wedding-website/.yarn/patches
+!wedding-website/.yarn/plugins
+!wedding-website/.yarn/releases
+!wedding-website/.yarn/versions
+wedding-website/coverage/
+wedding-website/*.tsbuildinfo
+wedding-website/next-env.d.ts
+wedding-website/npm-debug.log*
+wedding-website/yarn-debug.log*
+wedding-website/yarn-error.log*
+wedding-website/.pnpm-debug.log*
+
+# ── Environment / Secrets (NEVER commit) ────────────────────
+wedding-website/.env
+wedding-website/.env.local
+wedding-website/.env.*.local
+
+# ── Vercel ───────────────────────────────────────────────────
+wedding-website/.vercel
+
+# ── OS & Editor ─────────────────────────────────────────────
+.DS_Store
+**/.DS_Store
+Thumbs.db
+*.pem
+
+# ── Plans folder (local dev notes — keep in repo) ───────────
+# plans/ is intentionally tracked for project documentation
+
+# ── Supabase local ──────────────────────────────────────────
+wedding-website/supabase/.branches/
+wedding-website/supabase/.temp/
+
+# ── AI Agent tooling (local dev only) ───────────────────────
+wedding-website/.agents/
+wedding-website/skills-lock.json
+wedding-website/CLAUDE.md
+wedding-website/AGENTS.md
+wedding-website/proxy.ts

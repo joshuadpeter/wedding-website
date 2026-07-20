@@ -1,0 +1,213 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export interface Database {
+  public: {
+    Tables: {
+      guests: {
+        Row: {
+          id: string
+          invite_token: string
+          first_name: string
+          last_name: string
+          email: string | null
+          phone: string | null
+          party_name: string | null
+          party_size: number
+          rsvp_status: 'pending' | 'attending' | 'declined'
+          attending_count: number | null
+          dietary_restrictions: string | null
+          message: string | null
+          table_assignment: string | null
+          invite_sent_at: string | null
+          rsvp_responded_at: string | null
+          token_expires_at: string | null
+          access_count: number | null
+          last_accessed_at: string | null
+          ceremony_invited: boolean
+          printed_invite: boolean
+          tag: string | null
+          rsvp_deadline: string | null
+          is_active: boolean | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          invite_token: string
+          first_name: string
+          last_name: string
+          email?: string | null
+          phone?: string | null
+          party_name?: string | null
+          party_size?: number
+          rsvp_status?: 'pending' | 'attending' | 'declined'
+          attending_count?: number | null
+          dietary_restrictions?: string | null
+          message?: string | null
+          table_assignment?: string | null
+          invite_sent_at?: string | null
+          rsvp_responded_at?: string | null
+          token_expires_at?: string | null
+          access_count?: number | null
+          last_accessed_at?: string | null
+          ceremony_invited?: boolean
+          printed_invite?: boolean
+          tag?: string | null
+          rsvp_deadline?: string | null
+          is_active?: boolean | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          invite_token?: string
+          first_name?: string
+          last_name?: string
+          email?: string | null
+          phone?: string | null
+          party_name?: string | null
+          party_size?: number
+          rsvp_status?: 'pending' | 'attending' | 'declined'
+          attending_count?: number | null
+          dietary_restrictions?: string | null
+          message?: string | null
+          table_assignment?: string | null
+          invite_sent_at?: string | null
+          rsvp_responded_at?: string | null
+          token_expires_at?: string | null
+          access_count?: number | null
+          last_accessed_at?: string | null
+          ceremony_invited?: boolean
+          printed_invite?: boolean
+          tag?: string | null
+          rsvp_deadline?: string | null
+          is_active?: boolean | null
+          created_at?: string
+        }
+      }
+      admin_users: {
+        Row: {
+          id: string
+          email: string
+          created_at: string
+        }
+        Insert: {
+          id: string
+          email: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          email?: string
+          created_at?: string
+        }
+      }
+      access_logs: {
+        Row: {
+          id: string
+          guest_id: string | null
+          ip_address: string | null
+          user_agent: string | null
+          accessed_at: string
+        }
+        Insert: {
+          id?: string
+          guest_id?: string | null
+          ip_address?: string | null
+          user_agent?: string | null
+          accessed_at?: string
+        }
+        Update: {
+          id?: string
+          guest_id?: string | null
+          ip_address?: string | null
+          user_agent?: string | null
+          accessed_at?: string
+        }
+      }
+      wedding_info: {
+        Row: {
+          id: string
+          section: string
+          title: string
+          content: string | null
+          sort_order: number | null
+          is_visible: boolean | null
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          section: string
+          title: string
+          content?: string | null
+          sort_order?: number | null
+          is_visible?: boolean | null
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          section?: string
+          title?: string
+          content?: string | null
+          sort_order?: number | null
+          is_visible?: boolean | null
+          updated_at?: string
+        }
+      }
+      guest_members: {
+        Row: {
+          id: string
+          guest_id: string
+          first_name: string
+          last_name: string | null
+          dietary_restrictions: string | null
+          is_attending: boolean | null
+          is_active: boolean
+          sort_order: number
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          guest_id: string
+          first_name: string
+          last_name?: string | null
+          dietary_restrictions?: string | null
+          is_attending?: boolean | null
+          is_active?: boolean
+          sort_order?: number
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          guest_id?: string
+          first_name?: string
+          last_name?: string | null
+          dietary_restrictions?: string | null
+          is_attending?: boolean | null
+          is_active?: boolean
+          sort_order?: number
+          created_at?: string
+        }
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      increment_access_count: {
+        Args: { guest_id: string }
+        Returns: void
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}

@@ -1,0 +1,349 @@
+/* ============================================================
+   Wedding Website — Design System
+   Joshua & Sasha · October 10, 2026
+   Palette: Dusty Blue · Silver · Off-White
+   ============================================================ */
+
+/* ── Layer Order ───────────────────────────────────────────── */
+@layer reset, base, theme, components, utilities;
+
+/* ── Tier 1 — Literal Design Tokens ────────────────────────── */
+@layer theme {
+  :root {
+    /* ─ Colors (Dusty Blue & Silver Palette) ────────────── */
+    --color-dusty-blue-10: oklch(0.96 0.015 240);
+    --color-dusty-blue-20: oklch(0.92 0.03 240);
+    --color-dusty-blue-30: oklch(0.85 0.05 240);
+    --color-dusty-blue-40: oklch(0.75 0.07 240);
+    --color-dusty-blue-50: oklch(0.65 0.09 240);
+    --color-dusty-blue-60: oklch(0.55 0.10 240);
+    --color-dusty-blue-70: oklch(0.45 0.10 240);
+    --color-dusty-blue-80: oklch(0.35 0.08 240);
+
+    --color-silver-10: oklch(0.98 0.003 260);
+    --color-silver-20: oklch(0.95 0.005 260);
+    --color-silver-30: oklch(0.90 0.008 260);
+    --color-silver-40: oklch(0.82 0.010 260);
+    --color-silver-50: oklch(0.70 0.012 260);
+    --color-silver-60: oklch(0.58 0.010 260);
+
+    --color-ivory: oklch(0.97 0.01 85);
+    --color-cream: oklch(0.95 0.015 80);
+    --color-warm-white: oklch(0.99 0.005 85);
+
+    --color-charcoal: oklch(0.25 0.01 260);
+    --color-slate: oklch(0.40 0.02 250);
+    --color-muted: oklch(0.60 0.015 250);
+
+    /* Accent — soft gold for warmth */
+    --color-gold-soft: oklch(0.80 0.10 85);
+    --color-gold-muted: oklch(0.72 0.08 80);
+
+    /* ─ Typography ──────────────────────────────────────── */
+    --font-heading: 'Playfair Display', 'Georgia', serif;
+    --font-body: 'Inter', system-ui, sans-serif;
+    --font-accent: 'Cormorant Garamond', 'Georgia', serif;
+
+    /* Responsive font sizes using clamp() */
+    --text-xs: clamp(0.7rem, 0.65rem + 0.25vw, 0.8rem);
+    --text-sm: clamp(0.8rem, 0.75rem + 0.3vw, 0.9rem);
+    --text-base: clamp(0.95rem, 0.9rem + 0.3vw, 1.1rem);
+    --text-lg: clamp(1.1rem, 1rem + 0.5vw, 1.35rem);
+    --text-xl: clamp(1.3rem, 1.1rem + 0.8vw, 1.8rem);
+    --text-2xl: clamp(1.6rem, 1.2rem + 1.5vw, 2.5rem);
+    --text-3xl: clamp(2rem, 1.5rem + 2vw, 3.2rem);
+    --text-4xl: clamp(2.5rem, 1.8rem + 3vw, 4.5rem);
+    --text-5xl: clamp(3rem, 2rem + 4vw, 6rem);
+
+    /* ─ Spacing ─────────────────────────────────────────── */
+    --space-xs: clamp(0.25rem, 0.2rem + 0.2vw, 0.5rem);
+    --space-sm: clamp(0.5rem, 0.4rem + 0.3vw, 0.75rem);
+    --space-md: clamp(1rem, 0.8rem + 0.5vw, 1.5rem);
+    --space-lg: clamp(1.5rem, 1.2rem + 1vw, 2.5rem);
+    --space-xl: clamp(2rem, 1.5rem + 2vw, 4rem);
+    --space-2xl: clamp(3rem, 2rem + 3vw, 6rem);
+    --space-3xl: clamp(4rem, 3rem + 4vw, 8rem);
+
+    /* ─ Borders & Radius ────────────────────────────────── */
+    --radius-sm: 0.375rem;
+    --radius-md: 0.75rem;
+    --radius-lg: 1.25rem;
+    --radius-xl: 2rem;
+    --radius-pill: 100vmax;
+
+    /* ─ Shadows ─────────────────────────────────────────── */
+    --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.05);
+    --shadow-md: 0 4px 12px oklch(0 0 0 / 0.08), 0 1px 3px oklch(0 0 0 / 0.04);
+    --shadow-lg: 0 8px 30px oklch(0 0 0 / 0.1), 0 2px 8px oklch(0 0 0 / 0.05);
+    --shadow-glow: 0 0 40px oklch(0.65 0.09 240 / 0.15);
+
+    /* ─ Transitions ─────────────────────────────────────── */
+    --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --duration-fast: 150ms;
+    --duration-normal: 300ms;
+    --duration-slow: 500ms;
+
+    /* ─ Layout ──────────────────────────────────────────── */
+    --max-width: 72rem;
+    --max-width-narrow: 50rem;
+    --max-width-text: 38rem;
+
+    /* ─ Tier 2 — Semantic Tokens ────────────────────────── */
+    --color-bg: var(--color-warm-white);
+    --color-bg-alt: var(--color-ivory);
+    --color-bg-card: oklch(1 0 0 / 0.65);
+    --color-text: var(--color-charcoal);
+    --color-text-soft: var(--color-muted);
+    --color-text-heading: var(--color-dusty-blue-70);
+    --color-primary: var(--color-dusty-blue-60);
+    --color-accent: var(--color-dusty-blue-50);
+    --color-accent-light: var(--color-dusty-blue-20);
+    --color-accent-dark: var(--color-dusty-blue-70);
+    --color-border: var(--color-silver-30);
+    --color-border-subtle: var(--color-silver-20);
+
+    /* Glass */
+    --glass-bg: oklch(1 0 0 / 0.45);
+    --glass-border: oklch(1 0 0 / 0.5);
+    --glass-blur: 20px;
+
+    /* oklab interpolation support variable */
+    --in-oklab: ;
+    --in-oklch: ;
+  }
+
+  @supports (background: linear-gradient(in oklab, white, black)) {
+    :root {
+      --in-oklab: in oklab;
+      --in-oklch: in oklch;
+    }
+  }
+}
+
+/* ── Reset ─────────────────────────────────────────────────── */
+@layer reset {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html {
+    height: 100%;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+    scrollbar-color: var(--color-silver-40) transparent;
+  }
+
+  body {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    font-family: var(--font-body);
+    font-size: var(--text-base);
+    line-height: 1.7;
+    color: var(--color-text);
+    background: var(--color-bg);
+    overflow-x: hidden;
+  }
+
+  img,
+  picture,
+  video,
+  svg {
+    display: block;
+    max-width: 100%;
+    height: auto;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  button {
+    font: inherit;
+    cursor: pointer;
+    border: none;
+    background: none;
+  }
+
+  ul,
+  ol {
+    list-style: none;
+  }
+}
+
+/* ── Base Typography ───────────────────────────────────────── */
+@layer base {
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-heading);
+    color: var(--color-text-heading);
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+
+  h1 { font-size: var(--text-5xl); font-weight: 400; letter-spacing: -0.02em; }
+  h2 { font-size: var(--text-3xl); font-weight: 400; letter-spacing: -0.01em; }
+  h3 { font-size: var(--text-2xl); font-weight: 500; }
+  h4 { font-size: var(--text-xl); font-weight: 500; }
+
+  p {
+    text-wrap: pretty;
+    max-width: 65ch;
+  }
+}
+
+/* ── Component Styles ──────────────────────────────────────── */
+@layer components {
+  /* Glass Card */
+  .glass-card {
+    background: var(--glass-bg);
+    backdrop-filter: blur(var(--glass-blur));
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+    padding: var(--space-lg);
+    transition: transform var(--duration-normal) var(--ease-smooth),
+                box-shadow var(--duration-normal) var(--ease-smooth);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .glass-card:hover {
+      transform: translateY(-3px);
+      box-shadow: var(--shadow-lg);
+    }
+  }
+
+  /* Decorative Divider */
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: var(--space-md);
+    width: 100%;
+    max-width: 20rem;
+    margin-inline: auto;
+  }
+
+  .divider::before,
+  .divider::after {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(
+      to right var(--in-oklab),
+      transparent,
+      var(--color-silver-40),
+      transparent
+    );
+    content: "" / "";
+  }
+
+  .divider-icon {
+    font-size: var(--text-lg);
+    color: var(--color-gold-soft);
+    opacity: 0.8;
+  }
+
+  /* Section Container */
+  .section {
+    padding-block: var(--space-3xl);
+    padding-inline: var(--space-md);
+    position: relative;
+  }
+
+  .section-inner {
+    width: 100%;
+    max-width: var(--max-width);
+    margin-inline: auto;
+  }
+
+  .section-header {
+    text-align: center;
+    margin-block-end: var(--space-2xl);
+  }
+
+  .section-subtitle {
+    font-family: var(--font-accent);
+    font-size: var(--text-lg);
+    color: var(--color-accent);
+    font-style: italic;
+    margin-block-end: var(--space-sm);
+    letter-spacing: 0.05em;
+  }
+
+  .section-title {
+    margin-block-end: var(--space-md);
+  }
+
+  .section-description {
+    color: var(--color-text-soft);
+    font-size: var(--text-lg);
+    margin-inline: auto;
+  }
+}
+
+/* ── Utilities ─────────────────────────────────────────────── */
+@layer utilities {
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+  }
+}
+
+/* ── Animations ────────────────────────────────────────────── */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+@keyframes pulse-soft {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
+}
+
+@keyframes draw-line {
+  from { stroke-dashoffset: 1000; }
+  to { stroke-dashoffset: 0; }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

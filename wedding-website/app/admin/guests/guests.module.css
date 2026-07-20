@@ -1,0 +1,1053 @@
+.container {
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.header {
+  margin-bottom: 1rem;
+}
+
+.title {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #111827;
+  margin-bottom: 0.25rem;
+}
+
+.subtitle {
+  color: #6b7280;
+  font-size: 1rem;
+}
+
+.toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 1rem;
+}
+
+.addButton, .importButton, .exportButton, .templateButton {
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--radius-sm);
+  border: none;
+  font-weight: 500;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.addButton {
+  background-color: var(--color-accent);
+  color: white;
+}
+
+.addButton:hover {
+  background-color: #6a7c74;
+}
+
+.hiddenFileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.importButton {
+  background-color: #374151;
+  color: white;
+  cursor: pointer;
+}
+
+.importButton:hover {
+  background-color: #1f2937;
+}
+
+.importButtonDisabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.templateButton {
+  background-color: white;
+  color: #6b7280;
+  border: 1.5px solid #d1d5db;
+}
+
+.templateButton:hover {
+  background-color: #f9fafb;
+  border-color: #9ca3af;
+}
+
+
+.exportButton {
+  background-color: white;
+  color: var(--color-accent);
+  border: 1px solid var(--color-accent);
+}
+
+.exportButton:hover {
+  background-color: #f9fafb;
+}
+
+.tableContainer {
+  background: white;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+  border: 1px solid #f3f4f6;
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.table th {
+  background-color: #f9fafb;
+  padding: 0.75rem 1rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #6b7280;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid #e5e7eb;
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid #e5e7eb;
+  vertical-align: middle;
+}
+
+.table tr:last-child td {
+  border-bottom: none;
+}
+
+.table tbody tr:nth-child(even) {
+  background-color: oklch(0.98 0.005 240 / 0.5);
+}
+
+.table tbody tr {
+  transition: background-color 0.15s, box-shadow 0.15s;
+}
+
+.table tbody tr:hover {
+  background-color: oklch(0.96 0.012 240 / 0.6);
+}
+
+.guestName {
+  font-weight: 500;
+  color: #111827;
+}
+
+.guestEmail {
+  font-size: 0.78rem;
+  color: #6b7280;
+  margin-top: 0.15rem;
+}
+
+.statusBadge {
+  display: inline-flex;
+  padding: 0.25rem 0.75rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.statuspending {
+  background-color: #fef3c7;
+  color: #d97706;
+}
+
+.statusattending {
+  background-color: #d1fae5;
+  color: #059669;
+}
+
+.statusdeclined {
+  background-color: #fee2e2;
+  color: #dc2626;
+}
+
+.actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: nowrap;
+}
+
+.qrButton {
+  padding: 0.3rem 0.55rem;
+  background-color: #f3f4f6;
+  color: #374151;
+  border: 1px solid #d1d5db;
+  border-radius: var(--radius-sm);
+  font-size: 0.72rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.qrButton:hover {
+  background-color: #e5e7eb;
+}
+
+.deleteButton {
+  padding: 0.3rem 0.55rem;
+  background-color: #fef2f2;
+  color: #ef4444;
+  border: 1px solid #fecaca;
+  border-radius: var(--radius-sm);
+  font-size: 0.72rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.deleteButton:hover {
+  background-color: #fee2e2;
+}
+
+/* ── Inline delete confirmation ─────────────────── */
+.confirmDelete {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.confirmDeleteText {
+  font-size: 0.78rem;
+  color: #dc2626;
+  font-weight: 600;
+}
+
+.confirmYesBtn {
+  padding: 0.25rem 0.55rem;
+  background-color: #dc2626;
+  color: white;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.confirmYesBtn:hover {
+  background-color: #b91c1c;
+}
+
+.confirmYesBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.confirmNoBtn {
+  padding: 0.25rem 0.55rem;
+  background-color: #f3f4f6;
+  color: #374151;
+  border: 1px solid #d1d5db;
+  border-radius: var(--radius-sm);
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.confirmNoBtn:hover {
+  background-color: #e5e7eb;
+}
+
+.emptyState {
+  text-align: center;
+  padding: 3rem !important;
+  color: #6b7280;
+  font-style: italic;
+}
+
+/* Modal Styles */
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+  backdrop-filter: blur(4px);
+  animation: modalOverlayIn 0.2s ease-out;
+}
+
+@keyframes modalOverlayIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.modal {
+  background: white;
+  border-radius: var(--radius-lg);
+  width: 100%;
+  max-width: 500px;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  animation: modalIn 0.25s var(--ease-spring);
+}
+
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.modalHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.5rem;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.modalHeader h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: #111827;
+  margin: 0;
+}
+
+.closeButton {
+  background: transparent;
+  border: none;
+  font-size: 1.5rem;
+  color: #9ca3af;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+}
+
+.closeButton:hover {
+  color: #4b5563;
+}
+
+.form {
+  padding: 1.5rem;
+}
+
+.formRow {
+  display: flex;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.checkboxGroup {
+  margin-bottom: 1rem;
+}
+
+.checkboxLabel {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #374151;
+}
+
+.checkboxLabel input[type="checkbox"] {
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+.checkboxHint {
+  font-size: 0.75rem;
+  color: #9ca3af;
+  margin-top: 0.25rem;
+  padding-left: 1.625rem;
+}
+
+.inputGroup {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.inputGroup label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #374151;
+}
+
+.inputGroup input {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #d1d5db;
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 0.95rem;
+}
+
+.inputGroup input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px rgba(135, 153, 146, 0.2);
+}
+
+.modalActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 1rem;
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid #e5e7eb;
+}
+
+.cancelButton {
+  background: transparent;
+  border: 1px solid #d1d5db;
+  color: #374151;
+  padding: 0.6rem 1.2rem;
+  border-radius: var(--radius-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.submitButton {
+  background-color: var(--color-accent);
+  color: white;
+  border: none;
+  padding: 0.6rem 1.2rem;
+  border-radius: var(--radius-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.submitButton:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.error {
+  color: #ef4444;
+  font-size: 0.875rem;
+  margin-top: 1rem;
+}
+
+.qrContainer {
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background-color: white;
+  border-bottom-left-radius: var(--radius-lg);
+  border-bottom-right-radius: var(--radius-lg);
+}
+
+.qrImage {
+  width: 250px;
+  height: 250px;
+  border-radius: var(--radius-sm);
+  border: 4px solid #f3f4f6;
+}
+
+.qrHelpText {
+  margin-top: 1rem;
+  color: #6b7280;
+  font-size: 0.95rem;
+}
+
+.linkContainer {
+  margin-top: 1.5rem;
+  width: 100%;
+}
+
+.linkInput {
+  width: 100%;
+  padding: 0.75rem;
+  background-color: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: var(--radius-sm);
+  color: #4b5563;
+  font-family: monospace;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+/* ── Edit Button ────────────────────────────────── */
+.editButton {
+  padding: 0.3rem 0.55rem;
+  background-color: #eff6ff;
+  color: #2563eb;
+  border: 1px solid #bfdbfe;
+  border-radius: var(--radius-sm);
+  font-size: 0.72rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.editButton:hover {
+  background-color: #dbeafe;
+}
+
+/* ── Expand Toggle ──────────────────────────────── */
+.expandBtn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 0.95rem;
+  color: #9ca3af;
+  padding: 0.25rem;
+  line-height: 1;
+  transition: color 0.15s;
+}
+
+.expandBtn:hover {
+  color: #374151;
+}
+
+/* ── Member Sub-Row ─────────────────────────────── */
+.memberSubRow td {
+  background-color: #f9fafb;
+  padding: 0 !important;
+}
+
+.memberSubCell {
+  padding: 0.75rem 1.5rem 0.75rem 3.5rem !important;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.memberSubCell em {
+  color: #9ca3af;
+  font-size: 0.875rem;
+}
+
+.memberTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.memberTable th {
+  background: none;
+  padding: 0.25rem 0.75rem;
+  color: #6b7280;
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  border: none;
+}
+
+.memberTable td {
+  padding: 0.35rem 0.75rem;
+  border: none;
+  color: #374151;
+}
+
+/* ── Guest Member Summary ───────────────────────── */
+.guestMemberSummary {
+  font-size: 0.75rem;
+  color: #9ca3af;
+  margin-top: 0.2rem;
+}
+
+/* ── Tag Badge ──────────────────────────────────── */
+.tagBadge {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.5rem;
+  background: linear-gradient(135deg, #ede9fe 0%, #e0e7ff 100%);
+  color: #6d28d9;
+  font-size: 0.65rem;
+  font-weight: 600;
+  border-radius: 9999px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  vertical-align: middle;
+}
+
+/* ── Member Editor (Add/Edit Modals) ────────────── */
+.membersSection {
+  border: 1px solid #e5e7eb;
+  border-radius: var(--radius-md);
+  padding: 1rem;
+  margin-bottom: 1rem;
+  background: #fafafa;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.membersTitle {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #374151;
+  margin: 0 0 0.25rem 0;
+}
+
+.membersHint {
+  font-size: 0.75rem;
+  color: #9ca3af;
+  margin: 0 0 0.5rem 0;
+}
+
+.memberRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.memberIndex {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #9ca3af;
+  min-width: 1.2rem;
+  text-align: center;
+}
+
+.memberFields {
+  display: flex;
+  flex: 1;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.memberInput {
+  flex: 1 1 120px;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #d1d5db;
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 0.875rem;
+  min-width: 0;
+}
+
+.memberInput:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px rgba(135, 153, 146, 0.2);
+}
+
+.memberRemoveBtn {
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: 1px solid #fecaca;
+  border-radius: var(--radius-sm);
+  color: #ef4444;
+  cursor: pointer;
+  font-size: 0.75rem;
+  flex-shrink: 0;
+  transition: all 0.15s;
+}
+
+.memberRemoveBtn:hover {
+  background-color: #fef2f2;
+}
+
+/* ── Admin RSVP Override Section ──────────────── */
+.rsvpSection {
+  border: 1px solid #e0e7ff;
+  border-radius: var(--radius-md);
+  padding: 1rem;
+  margin-top: 0.5rem;
+  background: #f8faff;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.rsvpSectionTitle {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #374151;
+  margin: 0;
+}
+
+.rsvpSelect {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #d1d5db;
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 0.875rem;
+  background: white;
+  cursor: pointer;
+}
+
+.rsvpSelect:focus {
+  outline: none;
+  border-color: #6366f1;
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.15);
+}
+
+.rsvpMemberList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: 0.25rem;
+}
+
+.rsvpMemberHint {
+  font-size: 0.75rem;
+  color: #6b7280;
+  margin: 0;
+}
+
+.rsvpMemberRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: #374151;
+  transition: background 0.15s;
+}
+
+.rsvpMemberRow:hover {
+  background: #e0e7ff;
+}
+
+.rsvpMemberRow input[type="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+  accent-color: #6366f1;
+  cursor: pointer;
+}
+
+.rsvpMemberUnchecked {
+  color: #9ca3af;
+  text-decoration: line-through;
+}
+
+/* ── Phase 4: Checkbox Selection Column ────────── */
+.selectCheckbox {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+.selectAllTh {
+  width: 2.5rem;
+  text-align: center;
+}
+
+/* ── Phase 4: Bulk Action Toolbar ───────────────── */
+.bulkBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem;
+  background: linear-gradient(135deg, #eff6ff 0%, #eef2ff 100%);
+  border: 1px solid #bfdbfe;
+  border-radius: var(--radius-md);
+  margin-bottom: 1rem;
+}
+
+.bulkBarInfo {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #1e40af;
+}
+
+.bulkBarActions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.bulkDeleteBtn {
+  padding: 0.4rem 0.9rem;
+  background-color: #ef4444;
+  color: white;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.bulkDeleteBtn:hover {
+  background-color: #dc2626;
+}
+
+.bulkDeleteBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.bulkDeselectBtn {
+  padding: 0.4rem 0.9rem;
+  background-color: white;
+  color: #374151;
+  border: 1px solid #d1d5db;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.bulkDeselectBtn:hover {
+  background-color: #f3f4f6;
+}
+
+/* ── Phase 4a: RSVP Expiry Badge ────────────────── */
+.expiryDate {
+  font-size: 0.8rem;
+  color: #374151;
+}
+
+.expiryExpired {
+  color: #dc2626;
+  font-weight: 600;
+}
+
+.expiryUpcoming {
+  color: #d97706;
+  font-weight: 500;
+}
+
+/* ── Phase 4: Toolbar wrapping ──────────────────── */
+.toolbarRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.toolbarDivider {
+  width: 1px;
+  height: 24px;
+  background: #d1d5db;
+  align-self: center;
+  margin: 0 0.25rem;
+}
+
+.printPdfBtn {
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid #9333ea;
+  background-color: white;
+  color: #9333ea;
+  font-weight: 500;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.printPdfBtn:hover {
+  background-color: #faf5ff;
+}
+
+.printPdfBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.zipBtn {
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--radius-sm);
+  border: none;
+  background-color: #6366f1;
+  color: white;
+  font-weight: 500;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.zipBtn:hover {
+  background-color: #4f46e5;
+}
+
+.zipBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ── Phase 5a: Search & Filter Bar ──────────────── */
+.searchFilterBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: var(--radius-md);
+}
+
+.searchInput {
+  flex: 1;
+  min-width: 160px;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid #d1d5db;
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 0.82rem;
+  background: white;
+}
+
+.searchInput:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px rgba(135, 153, 146, 0.2);
+}
+
+.filterSelect {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid #d1d5db;
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 0.78rem;
+  background: white;
+  color: #374151;
+  cursor: pointer;
+}
+
+.filterSelect:focus {
+  outline: none;
+  border-color: var(--color-accent);
+}
+
+.filterLabel {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #6b7280;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.filterReset {
+  padding: 0.4rem 0.75rem;
+  background: none;
+  border: 1px solid #d1d5db;
+  border-radius: var(--radius-sm);
+  font-size: 0.78rem;
+  color: #6b7280;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.filterReset:hover {
+  background: #e5e7eb;
+  color: #374151;
+}
+
+/* ── Phase 5c: Summary Stats Bar ────────────────── */
+.statsBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+}
+
+.statCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  min-width: 80px;
+  padding: 0.5rem 0.75rem;
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: var(--radius-md);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.statValue {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #111827;
+  line-height: 1;
+}
+
+.statLabel {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #9ca3af;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-top: 0.25rem;
+}
+
+.statCardAccent {
+  border-color: #d1fae5;
+  background: linear-gradient(135deg, #f0fdf4 0%, white 100%);
+}
+
+.statCardWarn {
+  border-color: #fef3c7;
+  background: linear-gradient(135deg, #fffbeb 0%, white 100%);
+}
+
+.statCardDanger {
+  border-color: #fee2e2;
+  background: linear-gradient(135deg, #fef2f2 0%, white 100%);
+}
+
+/* ── Phase 5b: View Toggle ──────────────────────── */
+.viewToggle {
+  display: inline-flex;
+  border: 1px solid #d1d5db;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.viewToggleBtn {
+  padding: 0.4rem 0.6rem;
+  background: white;
+  border: none;
+  border-right: 1px solid #d1d5db;
+  font-size: 0.85rem;
+  cursor: pointer;
+  color: #6b7280;
+  transition: all 0.15s;
+}
+
+.viewToggleBtn:last-child {
+  border-right: none;
+}
+
+.viewToggleBtn:hover {
+  background: #f3f4f6;
+}
+
+.viewToggleBtnActive {
+  background: var(--color-accent);
+  color: white;
+}
+
+.viewToggleBtnActive:hover {
+  background: #6a7c74;
+}
+
+/* ── Compact view table overrides ───────────────── */
+.tableCompact th {
+  padding: 0.6rem 1rem;
+  font-size: 0.75rem;
+}
+
+.tableCompact td {
+  padding: 0.6rem 1rem;
+  font-size: 0.85rem;
+}
