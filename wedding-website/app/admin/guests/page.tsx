@@ -32,8 +32,11 @@ export default async function GuestsPage() {
     guest_members: ((g as any).guest_members || []).filter((m: any) => m.is_active !== false),
   })) as any;
 
-  // Get the base URL for the QR code links
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
+  // Get the base URL for QR code links.
+  // Priority: explicit env var → Vercel auto-injected URL → localhost for local dev
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL
+    || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null)
+    || 'http://localhost:3000';
 
   return (
     <div className={styles.container}>
