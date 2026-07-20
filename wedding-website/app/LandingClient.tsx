@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
+import Image from "next/image";
 import styles from "./page.module.css";
 import type { WeddingInfoMap } from "./page";
 import Lightbox, { type LightboxPhoto } from "./components/Lightbox";
@@ -247,7 +248,7 @@ export default function LandingClient({
           <div className={styles.storyLayout}>
             <div className={styles.storyPhotoFrame}>
               {storyPhotoUrl ? (
-                <img src={storyPhotoUrl} alt="Our Story" className={styles.storyPhoto} />
+                <Image src={storyPhotoUrl} alt="Our Story" className={styles.storyPhoto} width={800} height={1000} style={{ width: '100%', height: 'auto' }} />
               ) : (
                 <div className={styles.storyPhotoPlaceholder}>
                   <span>Our Photo</span>
@@ -289,11 +290,13 @@ export default function LandingClient({
                   aria-label={photo.caption || `View photo ${index + 1}`}
                   onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setLightboxIndex(index); } }}
                 >
-                  <img
+                  <Image
                     src={photo.url}
                     alt={photo.caption || `Gallery photo ${index + 1}`}
                     className={styles.galleryPhoto}
-                    loading="lazy"
+                    width={600}
+                    height={600}
+                    style={{ width: '100%', height: 'auto' }}
                   />
                   {photo.caption && (
                     <div className={styles.galleryCaption}>{photo.caption}</div>
