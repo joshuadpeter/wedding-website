@@ -1,4 +1,5 @@
 import { createClient } from '@/utils/supabase/server';
+import { supabaseAdmin } from '@/lib/supabase';
 import LandingClient from './LandingClient';
 import type { Database } from '@/lib/database.types';
 
@@ -30,7 +31,9 @@ export default async function Home(props: { searchParams: Promise<{ t?: string }
   let isInvitedGuest = false;
 
   if (searchParams.t) {
-    const { data: guest } = await supabase
+    // Use supabaseAdmin (service role) — the anon client is RLS-restricted
+    // and won't read guests table without an authenticated admin session.
+    const { data: guest } = await supabaseAdmin
       .from('guests')
       .select('ceremony_invited')
       .eq('invite_token', searchParams.t)
