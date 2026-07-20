@@ -2,7 +2,6 @@
 
 import { supabaseAdmin } from '@/lib/supabase';
 import { revalidatePath } from 'next/cache';
-import { cookies } from 'next/headers';
 
 export type RSVPActionState = { success: boolean; error?: string; message?: string; rsvpStatus?: 'attending' | 'declined' } | null;
 
@@ -115,17 +114,6 @@ export async function submitRSVP(prevState: RSVPActionState, formData: FormData)
       console.error('RSVP update error:', updateError);
       return { success: false, error: 'Failed to submit RSVP. Please try again later.' };
     }
-
-    // Persist token in a cookie so the landing page shows personalised content
-    // even when the guest navigates without ?t= in the URL (e.g. on mobile)
-    const cookieStore = await cookies();
-    cookieStore.set('guest_token', token, {
-      httpOnly: false,           // readable client-side for debugging
-      secure: true,
-      sameSite: 'lax',
-      maxAge: 60 * 60 * 24 * 180, // 180 days
-      path: '/',
-    });
 
     revalidatePath(`/rsvp/${token}`);
     revalidatePath('/admin', 'layout');

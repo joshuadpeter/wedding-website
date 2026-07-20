@@ -1,9 +1,11 @@
 import { createClient } from '@/utils/supabase/server';
-import { cookies } from 'next/headers';
 import LandingClient from './LandingClient';
 import type { Database } from '@/lib/database.types';
 
-export const dynamic = 'force-dynamic'; // Always server-render fresh — token in ?t= must never be cached away
+// force-dynamic ensures every request is server-rendered fresh.
+// This is critical — ISR/CDN caching was stripping ?t= query params on mobile,
+// causing guests to see the public (non-personalised) version of the page.
+export const dynamic = 'force-dynamic';
 
 type WeddingInfoRow = Database['public']['Tables']['wedding_info']['Row'];
 export type WeddingInfoMap = Record<string, WeddingInfoRow>;
@@ -23,20 +25,15 @@ export default async function Home(props: { searchParams: Promise<{ t?: string }
     return acc;
   }, {} as WeddingInfoMap);
 
-  // If a guest token is provided (URL param or persistent cookie), look up their status
+  // If a guest token is provided via ?t=, look up their ceremony_invited status
   let ceremonyInvited = true;
   let isInvitedGuest = false;
 
-  // Prefer ?t= URL param, fall back to cookie set at RSVP time
-  const cookieStore = await cookies();
-  const tokenFromCookie = cookieStore.get('guest_token')?.value;
-  const guestToken = searchParams.t || tokenFromCookie;
-
-  if (guestToken) {
+  if (searchParams.t) {
     const { data: guest } = await supabase
       .from('guests')
       .select('ceremony_invited')
-      .eq('invite_token', guestToken)
+      .eq('invite_token', searchParams.t)
       .eq('is_active', true)
       .single();
     
@@ -47,7 +44,6 @@ export default async function Home(props: { searchParams: Promise<{ t?: string }
   }
 
   // Gifting info — only passed to client when the visitor is an authenticated guest
-  // This means the data is never in the HTML or JS bundle for public/anonymous visitors.
   let giftingInfo: { heading: string; message: string; paymentLink: string } | null = null;
   if (isInvitedGuest) {
     try {
@@ -57,6 +53,7 @@ export default async function Home(props: { searchParams: Promise<{ t?: string }
       }
     } catch { /* hidden if malformed */ }
   }
+
   // Parse gallery photos
   let galleryPhotos: { url: string; caption?: string }[] = [];
   try {
