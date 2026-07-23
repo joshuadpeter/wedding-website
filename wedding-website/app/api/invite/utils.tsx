@@ -320,15 +320,82 @@ export function renderLayerJsx(
   if (layer.type === 'divider') {
     const divW = Math.round(width * (layer.dividerWidth ?? 0.15));
     const divH = layer.dividerThickness ?? 1;
+    const style = layer.dividerStyle ?? 'solid';
+    const color = layer.color;
+    const containerStyle = {
+      position: 'absolute' as const,
+      left,
+      top,
+      display: 'flex' as const,
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
+      transform: 'translate(-50%, -50%)',
+    };
+
+    // Ornamental SVG dividers
+    if (style === 'ornament_classic') {
+      return (
+        <div key={layer.id} style={containerStyle}>
+          <svg width={divW} height={Math.max(divH * 20, 30)} viewBox="0 0 400 40" fill="none">
+            <path d="M0 20 H150 M250 20 H400" stroke={color} strokeWidth="1" opacity="0.5" />
+            <path d="M175 20 C175 8, 200 2, 200 14 C200 2, 225 8, 225 20 C225 32, 200 38, 200 26 C200 38, 175 32, 175 20Z" fill={color} opacity="0.6" />
+            <circle cx="165" cy="20" r="2.5" fill={color} opacity="0.4" />
+            <circle cx="235" cy="20" r="2.5" fill={color} opacity="0.4" />
+            <path d="M155 20 Q160 12, 165 20 Q160 28, 155 20" fill={color} opacity="0.3" />
+            <path d="M245 20 Q240 12, 235 20 Q240 28, 245 20" fill={color} opacity="0.3" />
+          </svg>
+        </div>
+      );
+    }
+    if (style === 'ornament_scroll') {
+      return (
+        <div key={layer.id} style={containerStyle}>
+          <svg width={divW} height={Math.max(divH * 20, 30)} viewBox="0 0 400 40" fill="none">
+            <path d="M0 20 H160 M240 20 H400" stroke={color} strokeWidth="1" opacity="0.5" />
+            <path d="M170 20 L185 10 L200 20 L215 10 L230 20" stroke={color} strokeWidth="1.5" fill="none" opacity="0.6" />
+            <path d="M170 20 L185 30 L200 20 L215 30 L230 20" stroke={color} strokeWidth="1.5" fill="none" opacity="0.6" />
+            <circle cx="200" cy="20" r="3" fill={color} opacity="0.5" />
+          </svg>
+        </div>
+      );
+    }
+    if (style === 'ornament_floral') {
+      return (
+        <div key={layer.id} style={containerStyle}>
+          <svg width={divW} height={Math.max(divH * 20, 36)} viewBox="0 0 400 36" fill="none">
+            <path d="M0 18 H155 M245 18 H400" stroke={color} strokeWidth="1" opacity="0.4" />
+            <path d="M200 4 C208 4, 214 10, 214 18 C214 26, 208 32, 200 32 C192 32, 186 26, 186 18 C186 10, 192 4, 200 4Z" stroke={color} strokeWidth="1" fill="none" opacity="0.5" />
+            <path d="M200 8 C204 8, 208 12, 208 18 C208 24, 204 28, 200 28 C196 28, 192 24, 192 18 C192 12, 196 8, 200 8Z" fill={color} opacity="0.15" />
+            <circle cx="200" cy="18" r="2.5" fill={color} opacity="0.5" />
+            <path d="M168 18 C168 12, 176 8, 180 14 C176 8, 168 12, 168 18Z" fill={color} opacity="0.3" />
+            <path d="M232 18 C232 12, 224 8, 220 14 C224 8, 232 12, 232 18Z" fill={color} opacity="0.3" />
+            <path d="M168 18 C168 24, 176 28, 180 22 C176 28, 168 24, 168 18Z" fill={color} opacity="0.3" />
+            <path d="M232 18 C232 24, 224 28, 220 22 C224 28, 232 24, 232 18Z" fill={color} opacity="0.3" />
+          </svg>
+        </div>
+      );
+    }
+
+    // Line-based divider styles
+    const lineStyle: React.CSSProperties = { width: divW, height: divH, opacity: 0.4 };
+    if (style === 'dashed') {
+      lineStyle.borderTop = `${divH}px dashed ${color}`;
+      lineStyle.height = 0;
+    } else if (style === 'dotted') {
+      lineStyle.borderTop = `${divH}px dotted ${color}`;
+      lineStyle.height = 0;
+    } else if (style === 'double') {
+      lineStyle.borderTop = `${Math.max(1, Math.floor(divH / 3))}px solid ${color}`;
+      lineStyle.borderBottom = `${Math.max(1, Math.floor(divH / 3))}px solid ${color}`;
+      lineStyle.height = divH;
+    } else {
+      // solid (default)
+      lineStyle.backgroundColor = color;
+    }
+
     return (
-      <div key={layer.id} style={{
-        position: 'absolute',
-        left,
-        top,
-        display: 'flex',
-        transform: 'translate(-50%, -50%)',
-      }}>
-        <div style={{ width: divW, height: divH, backgroundColor: layer.color, opacity: 0.4 }} />
+      <div key={layer.id} style={containerStyle}>
+        <div style={lineStyle} />
       </div>
     );
   }

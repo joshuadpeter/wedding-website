@@ -2,11 +2,12 @@
 
 import { useState, useCallback, useEffect, useRef } from 'react';
 import type {
-  TextLayer, LayerType, DateFormat,
+  TextLayer, LayerType, DateFormat, DividerStyle,
 } from '@/app/api/invite/shared';
 import {
   DEFAULT_P1_LAYERS, DEFAULT_P2_LAYERS,
   LAYER_TYPE_OPTIONS, DATE_FORMAT_OPTIONS,
+  DIVIDER_STYLE_OPTIONS,
   TEMPLATE_VARIABLES,
   resolveLayerPreview, resolveLayerDefault, resolveTemplateVars,
 } from '@/app/api/invite/shared';
@@ -279,16 +280,71 @@ export default function InviteEditor({
                 if (l.type === 'divider') {
                   const divW = 1500 * (l.dividerWidth ?? 0.15) * SCALE;
                   const divH = (l.dividerThickness ?? 1) * SCALE;
+                  const dStyle = l.dividerStyle ?? 'solid';
+                  const containerCss: React.CSSProperties = {
+                    ...baseAbsStyle,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    transform: 'translate(-50%, -50%)',
+                  };
+
+                  // Ornamental SVG dividers
+                  if (dStyle === 'ornament_classic' || dStyle === 'ornament_scroll' || dStyle === 'ornament_floral') {
+                    const svgH = dStyle === 'ornament_floral' ? 36 : 40;
+                    const vbW = dStyle === 'ornament_floral' ? 400 : 400;
+                    return (
+                      <div key={l.id} style={containerCss}>
+                        <svg width={divW} height={Math.max(divH * 20, svgH * SCALE)} viewBox={`0 0 ${vbW} ${svgH}`} fill="none" xmlns="http://www.w3.org/2000/svg">
+                          {dStyle === 'ornament_classic' && (<>
+                            <path d="M0 20 H150 M250 20 H400" stroke={l.color} strokeWidth="1" opacity="0.5" />
+                            <path d="M175 20 C175 8, 200 2, 200 14 C200 2, 225 8, 225 20 C225 32, 200 38, 200 26 C200 38, 175 32, 175 20Z" fill={l.color} opacity="0.6" />
+                            <circle cx="165" cy="20" r="2.5" fill={l.color} opacity="0.4" />
+                            <circle cx="235" cy="20" r="2.5" fill={l.color} opacity="0.4" />
+                            <path d="M155 20 Q160 12, 165 20 Q160 28, 155 20" fill={l.color} opacity="0.3" />
+                            <path d="M245 20 Q240 12, 235 20 Q240 28, 245 20" fill={l.color} opacity="0.3" />
+                          </>)}
+                          {dStyle === 'ornament_scroll' && (<>
+                            <path d="M0 20 H160 M240 20 H400" stroke={l.color} strokeWidth="1" opacity="0.5" />
+                            <path d="M170 20 L185 10 L200 20 L215 10 L230 20" stroke={l.color} strokeWidth="1.5" fill="none" opacity="0.6" />
+                            <path d="M170 20 L185 30 L200 20 L215 30 L230 20" stroke={l.color} strokeWidth="1.5" fill="none" opacity="0.6" />
+                            <circle cx="200" cy="20" r="3" fill={l.color} opacity="0.5" />
+                          </>)}
+                          {dStyle === 'ornament_floral' && (<>
+                            <path d="M0 18 H155 M245 18 H400" stroke={l.color} strokeWidth="1" opacity="0.4" />
+                            <path d="M200 4 C208 4, 214 10, 214 18 C214 26, 208 32, 200 32 C192 32, 186 26, 186 18 C186 10, 192 4, 200 4Z" stroke={l.color} strokeWidth="1" fill="none" opacity="0.5" />
+                            <path d="M200 8 C204 8, 208 12, 208 18 C208 24, 204 28, 200 28 C196 28, 192 24, 192 18 C192 12, 196 8, 200 8Z" fill={l.color} opacity="0.15" />
+                            <circle cx="200" cy="18" r="2.5" fill={l.color} opacity="0.5" />
+                            <path d="M168 18 C168 12, 176 8, 180 14 C176 8, 168 12, 168 18Z" fill={l.color} opacity="0.3" />
+                            <path d="M232 18 C232 12, 224 8, 220 14 C224 8, 232 12, 232 18Z" fill={l.color} opacity="0.3" />
+                            <path d="M168 18 C168 24, 176 28, 180 22 C176 28, 168 24, 168 18Z" fill={l.color} opacity="0.3" />
+                            <path d="M232 18 C232 24, 224 28, 220 22 C224 28, 232 24, 232 18Z" fill={l.color} opacity="0.3" />
+                          </>)}
+                        </svg>
+                      </div>
+                    );
+                  }
+
+                  // Line-based styles
+                  const lineCss: React.CSSProperties = { width: `${divW}px`, opacity: 0.4 };
+                  if (dStyle === 'dashed') {
+                    lineCss.borderTop = `${divH}px dashed ${l.color}`;
+                    lineCss.height = '0';
+                  } else if (dStyle === 'dotted') {
+                    lineCss.borderTop = `${divH}px dotted ${l.color}`;
+                    lineCss.height = '0';
+                  } else if (dStyle === 'double') {
+                    lineCss.borderTop = `${Math.max(1, Math.floor(divH / 3))}px solid ${l.color}`;
+                    lineCss.borderBottom = `${Math.max(1, Math.floor(divH / 3))}px solid ${l.color}`;
+                    lineCss.height = `${divH}px`;
+                  } else {
+                    lineCss.backgroundColor = l.color;
+                    lineCss.height = `${divH}px`;
+                  }
+
                   return (
-                    <div key={l.id} style={{
-                      ...baseAbsStyle,
-                      display: 'flex',
-                      transform: 'translate(-50%, -50%)',
-                    }}>
-                      <div style={{
-                        width: `${divW}px`, height: `${divH}px`,
-                        backgroundColor: l.color, opacity: 0.4,
-                      }} />
+                    <div key={l.id} style={containerCss}>
+                      <div style={lineCss} />
                     </div>
                   );
                 }
@@ -596,9 +652,21 @@ export default function InviteEditor({
                         </div>
                       )}
 
-                      {/* Divider width & thickness */}
+                      {/* Divider style, width & thickness */}
                       {l.type === 'divider' && (
                         <>
+                          <div className={styles.fieldRow}>
+                            <label className={styles.fieldLabel}>Style</label>
+                            <select
+                              className={styles.fieldSelect}
+                              value={l.dividerStyle ?? 'solid'}
+                              onChange={e => updateLayer(l.id, { dividerStyle: e.target.value as DividerStyle })}
+                            >
+                              {DIVIDER_STYLE_OPTIONS.map(ds => (
+                                <option key={ds.value} value={ds.value}>{ds.label}</option>
+                              ))}
+                            </select>
+                          </div>
                           <div className={styles.fieldRow}>
                             <label className={styles.fieldLabel}>Divider Width</label>
                             <div className={styles.fieldInline}>

@@ -33,6 +33,18 @@ export const DATE_FORMAT_OPTIONS: { value: DateFormat; label: string; example: s
   { value: 'day_short_month_year',   label: 'Day Short Month Year',   example: '10 Oct 2026' },
 ];
 
+export type DividerStyle = 'solid' | 'dashed' | 'dotted' | 'double' | 'ornament_classic' | 'ornament_scroll' | 'ornament_floral';
+
+export const DIVIDER_STYLE_OPTIONS: { value: DividerStyle; label: string }[] = [
+  { value: 'solid', label: 'Solid Line' },
+  { value: 'dashed', label: 'Dashed Line' },
+  { value: 'dotted', label: 'Dotted Line' },
+  { value: 'double', label: 'Double Line' },
+  { value: 'ornament_classic', label: '❧ Classic Ornament' },
+  { value: 'ornament_scroll', label: '✦ Scroll Ornament' },
+  { value: 'ornament_floral', label: '❀ Floral Ornament' },
+];
+
 export interface TextLayer {
   id: string;
   label: string;
@@ -56,6 +68,8 @@ export interface TextLayer {
   dividerWidth?: number;
   /** Divider thickness in pixels (default 1) */
   dividerThickness?: number;
+  /** Divider visual style (default 'solid') */
+  dividerStyle?: DividerStyle;
   /** @deprecated Kept for backwards-compat migration. Layers now use absolute x/y. */
   marginTop?: number;
 }
