@@ -1,7 +1,10 @@
 'use client';
 
-import { useActionState, useEffect, useState, useRef } from 'react';
+import { useActionState, useEffect, useState, useRef, useCallback } from 'react';
 import { saveHomepageSettings, saveRsvpSettings, saveInviteTemplateSettings, type SettingsActionState } from './actions';
+import InviteEditor from './InviteEditor';
+import type { TextLayer } from '@/app/api/invite/shared';
+import { DEFAULT_P1_LAYERS, DEFAULT_P2_LAYERS } from '@/app/api/invite/shared';
 import styles from './settings.module.css';
 
 interface ScheduleEvent {
@@ -57,19 +60,9 @@ interface SettingsData {
   // Invite Template
   invitePage1ImageUrl: string;
   invitePage2ImageUrl: string;
-  inviteGuestNameX: number;
-  inviteGuestNameY: number;
-  inviteGuestNameFontSize: number;
-  inviteGuestNameColor: string;
-  inviteQrX: number;
-  inviteQrY: number;
-  inviteQrSize: number;
-  inviteMemberListX: number;
-  inviteMemberListY: number;
-  inviteRsvpByX: number;
-  inviteRsvpByY: number;
-  inviteRsvpByFontSize: number;
-  inviteRsvpByColor: string;
+  // v2 Layer arrays
+  inviteP1Layers?: TextLayer[];
+  inviteP2Layers?: TextLayer[];
 }
 
 type SettingsView = 'homepage' | 'rsvp' | 'invite';
@@ -122,6 +115,14 @@ export default function SettingsForm({ initialData }: { initialData: SettingsDat
   const [invitePage2Preview, setInvitePage2Preview] = useState<string | null>(initialData.invitePage2ImageUrl || null);
   const [invitePage2Uploading, setInvitePage2Uploading] = useState(false);
   const page2InputRef = useRef<HTMLInputElement>(null);
+
+  // ── Invite Editor state (v2 layers) ──
+  const [p1Layers, setP1Layers] = useState<TextLayer[]>(initialData.inviteP1Layers ?? DEFAULT_P1_LAYERS);
+  const [p2Layers, setP2Layers] = useState<TextLayer[]>(initialData.inviteP2Layers ?? DEFAULT_P2_LAYERS);
+  const handleEditorChange = useCallback((newP1: TextLayer[], newP2: TextLayer[]) => {
+    setP1Layers(newP1);
+    setP2Layers(newP2);
+  }, []);
 
   // ── RSVP Background: shared state ──
   const [rsvpBgUrl, setRsvpBgUrl] = useState(initialData.rsvpBackgroundUrl || '');
@@ -229,22 +230,22 @@ export default function SettingsForm({ initialData }: { initialData: SettingsDat
 
   return (
     <div className={styles.settingsLayout}>
-      {/* ━━ Sidebar ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
-      <nav className={styles.sidebar}>
+      {/* ━━ Segmented Control ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
+      <nav className={styles.segmentedControl}>
         {NAV_ITEMS.map(item => (
           <button
             key={item.id}
             type="button"
-            className={activeView === item.id ? styles.sidebarLinkActive : styles.sidebarLink}
+            className={activeView === item.id ? styles.segmentTabActive : styles.segmentTab}
             onClick={() => setActiveView(item.id)}
           >
-            <span className={styles.sidebarIcon}>{item.icon}</span>
+            <span className={styles.segmentIcon}>{item.icon}</span>
             {item.label}
           </button>
         ))}
       </nav>
 
-      {/* ━━ Content Area ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
+      {/* ━━ Content Area (full width) ━━━━━━━━━━━━━━━━━━━━━━ */}
       <div>
         {/* ──────────────────────── HOMEPAGE ──────────────────────── */}
         {activeView === 'homepage' && (
@@ -743,47 +744,29 @@ export default function SettingsForm({ initialData }: { initialData: SettingsDat
                 <input type="hidden" name="invitePage2ImageUrl" value={invitePage2Url} />
               </div>
 
-              <h3 className={styles.subsectionTitle}>Guest Name (Page 1)</h3>
-              <div className={styles.formRow}>
-                <div className={styles.inputGroup}><label htmlFor="inviteGuestNameX">X (%)</label>
-                  <input type="number" id="inviteGuestNameX" name="inviteGuestNameX" min="0" max="100" step="0.5" defaultValue={initialData.inviteGuestNameX} /></div>
-                <div className={styles.inputGroup}><label htmlFor="inviteGuestNameY">Y (%)</label>
-                  <input type="number" id="inviteGuestNameY" name="inviteGuestNameY" min="0" max="100" step="0.5" defaultValue={initialData.inviteGuestNameY} /></div>
-                <div className={styles.inputGroup}><label htmlFor="inviteGuestNameFontSize">Font Size (px)</label>
-                  <input type="number" id="inviteGuestNameFontSize" name="inviteGuestNameFontSize" min="8" max="200" defaultValue={initialData.inviteGuestNameFontSize} /></div>
-                <div className={styles.inputGroup}><label htmlFor="inviteGuestNameColor">Color</label>
-                  <input type="color" id="inviteGuestNameColor" name="inviteGuestNameColor" defaultValue={initialData.inviteGuestNameColor} /></div>
-              </div>
+              <h3 className={styles.subsectionTitle}>🎨 Text Layout Editor</h3>
+              <p className={styles.sectionHint}>
+                Use the sliders to adjust text sizes and colors. The preview updates live so you can see exactly how your invite will look.
+              </p>
 
-              <h3 className={styles.subsectionTitle}>QR Code (Page 1)</h3>
-              <div className={styles.formRow}>
-                <div className={styles.inputGroup}><label htmlFor="inviteQrX">X (%)</label>
-                  <input type="number" id="inviteQrX" name="inviteQrX" min="0" max="100" step="0.5" defaultValue={initialData.inviteQrX} /></div>
-                <div className={styles.inputGroup}><label htmlFor="inviteQrY">Y (%)</label>
-                  <input type="number" id="inviteQrY" name="inviteQrY" min="0" max="100" step="0.5" defaultValue={initialData.inviteQrY} /></div>
-                <div className={styles.inputGroup}><label htmlFor="inviteQrSize">Size (px)</label>
-                  <input type="number" id="inviteQrSize" name="inviteQrSize" min="50" max="500" defaultValue={initialData.inviteQrSize} /></div>
-              </div>
-
-              <h3 className={styles.subsectionTitle}>RSVP By Date (Page 1)</h3>
-              <div className={styles.formRow}>
-                <div className={styles.inputGroup}><label htmlFor="inviteRsvpByX">X (%)</label>
-                  <input type="number" id="inviteRsvpByX" name="inviteRsvpByX" min="0" max="100" step="0.5" defaultValue={initialData.inviteRsvpByX} /></div>
-                <div className={styles.inputGroup}><label htmlFor="inviteRsvpByY">Y (%)</label>
-                  <input type="number" id="inviteRsvpByY" name="inviteRsvpByY" min="0" max="100" step="0.5" defaultValue={initialData.inviteRsvpByY} /></div>
-                <div className={styles.inputGroup}><label htmlFor="inviteRsvpByFontSize">Font Size (px)</label>
-                  <input type="number" id="inviteRsvpByFontSize" name="inviteRsvpByFontSize" min="8" max="100" defaultValue={initialData.inviteRsvpByFontSize} /></div>
-                <div className={styles.inputGroup}><label htmlFor="inviteRsvpByColor">Color</label>
-                  <input type="color" id="inviteRsvpByColor" name="inviteRsvpByColor" defaultValue={initialData.inviteRsvpByColor} /></div>
-              </div>
-
-              <h3 className={styles.subsectionTitle}>Member List Start (Page 2)</h3>
-              <div className={styles.formRow}>
-                <div className={styles.inputGroup}><label htmlFor="inviteMemberListX">X Start (%)</label>
-                  <input type="number" id="inviteMemberListX" name="inviteMemberListX" min="0" max="100" step="0.5" defaultValue={initialData.inviteMemberListX} /></div>
-                <div className={styles.inputGroup}><label htmlFor="inviteMemberListY">Y Start (%)</label>
-                  <input type="number" id="inviteMemberListY" name="inviteMemberListY" min="0" max="100" step="0.5" defaultValue={initialData.inviteMemberListY} /></div>
-              </div>
+              <InviteEditor
+                initialP1Layers={initialData.inviteP1Layers}
+                initialP2Layers={initialData.inviteP2Layers}
+                page1ImageUrl={invitePage1Url}
+                page2ImageUrl={invitePage2Url}
+                weddingData={{
+                  partner1: initialData.partner1Name,
+                  partner2: initialData.partner2Name,
+                  weddingDate: initialData.weddingDate,
+                  ceremonyTime: initialData.ceremonyTime,
+                  venueName: initialData.venueName,
+                  venueAddress: initialData.venueAddress,
+                  giftingHeading: initialData.giftingHeading,
+                  giftingMessage: initialData.giftingMessage,
+                  giftingPaymentLink: initialData.giftingPaymentLink,
+                }}
+                onChange={handleEditorChange}
+              />
             </div>
 
             <SaveBar state={invState} showSuccess={invSuccess} isPending={invPending} label="Save Invitation Settings" />

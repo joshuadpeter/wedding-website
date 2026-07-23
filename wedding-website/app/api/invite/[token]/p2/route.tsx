@@ -3,6 +3,7 @@ import {
   loadFonts, getFontConfig, getImageAsDataUrl,
   fetchWeddingConfig, fetchGuestByToken, generateQrDataUrl,
   getInviteDimensions, formatDeadline,
+  buildLayerContext, renderLayerJsx, getEffectiveLayers,
 } from '../../utils';
 
 export const runtime = 'nodejs';
@@ -11,14 +12,9 @@ export const runtime = 'nodejs';
  * GET /api/invite/[token]/p2
  * 
  * Generates Page 2 (back) of the invite as a PNG image.
- * - Same background as Page 1 (or Page 2 background if configured)
- * - QR code linking to /rsvp/[token]
- * - Guest name and party member list
- * - RSVP deadline
- * 
- * Returns 404 for solo guests (party_size === 1 and no members).
- * For solo guests, the QR code will be on Page 1 in a future update,
- * but for now we generate Page 2 for all guests so they get the QR.
+ * Uses the dynamic TextLayer[] system to render all elements.
+ * Special layer types (qr_code, party_members, gifting) are handled
+ * by the renderLayerJsx helper.
  */
 export async function GET(
   request: Request,
@@ -43,7 +39,12 @@ export async function GET(
     // ── Build RSVP URL and QR code ──
     const origin = new URL(request.url).origin;
     const rsvpUrl = `${origin}/rsvp/${token}`;
-    const qrSize = Math.round(width * 0.3); // 30% of width
+
+    // Get QR size from the qr_code layer, or fall back to legacy config
+    const layers = getEffectiveLayers('p2', config.template);
+    const qrLayer = layers.find(l => l.type === 'qr_code');
+    const qrSizeMultiplier = qrLayer?.fontSize ?? config.template.qrSizeMultiplier;
+    const qrSize = Math.round(width * qrSizeMultiplier);
     const qrDataUrl = await generateQrDataUrl(rsvpUrl, qrSize);
 
     // ── Background ──
@@ -57,33 +58,28 @@ export async function GET(
     const members = guest.guest_members || [];
     const namedMembers = members.filter(m => m.first_name?.trim());
     const totalSlots = Math.max(0, guest.party_size - 1);
-    
-    // Build display list: named members first, then "Guest N" placeholders
-    const memberLines: string[] = [];
+    const memberNames: string[] = [];
     for (const m of namedMembers) {
-      const name = [m.first_name, m.last_name].filter(Boolean).join(' ').trim();
-      memberLines.push(name);
+      memberNames.push([m.first_name, m.last_name].filter(Boolean).join(' ').trim());
     }
     for (let i = namedMembers.length; i < totalSlots; i++) {
-      memberLines.push(`Guest ${i + 1}`);
+      memberNames.push(`Guest ${i + 1}`);
     }
 
-    // Font sizes
-    const dark = '#1a2844';
-    const soft = '#2c3e5a';
-    const headingSize = Math.round(width * 0.03);
-    const nameSize = Math.round(width * 0.022);
-    const primaryNameSize = Math.round(width * 0.035);
-    const rsvpSize = Math.round(width * 0.015);
-    const scanSize = Math.round(width * 0.016);
+    // ── Build context ──
+    const layerCtx = buildLayerContext(config, {
+      guestName: `${guest.first_name} ${guest.last_name}`,
+      memberNames,
+      deadline,
+    });
 
-    const hasMembers = memberLines.length > 0;
-
-    // Gifting info
-    const { gifting } = config;
-    const showGifting = gifting.visible && (gifting.message || gifting.paymentLink);
-    const giftingHeadingSize = Math.round(width * 0.022);
-    const giftingBodySize = Math.round(width * 0.015);
+    const renderCtx = {
+      layerCtx,
+      width,
+      height,
+      qrDataUrl,
+      gifting: config.gifting,
+    };
 
     return new ImageResponse(
       (
@@ -96,7 +92,7 @@ export async function GET(
             width: '100%',
             height: '100%',
             fontFamily: 'Cormorant',
-            color: dark,
+            color: '#1a2844',
             backgroundColor: '#e8eff6',
             position: 'relative',
           }}
@@ -110,82 +106,8 @@ export async function GET(
             )}
           </div>
 
-          {/* Content */}
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '60px 40px' }}>
-
-            {/* Primary guest name */}
-            <div style={{ display: 'flex', fontSize: primaryNameSize, fontFamily: 'CormorantBold', letterSpacing: '0.15em', textTransform: 'uppercase' }}>
-              {guest.first_name} {guest.last_name}
-            </div>
-
-            {/* Party members section */}
-            {hasMembers && (
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: Math.round(height * 0.025) }}>
-                <div style={{ display: 'flex', fontSize: headingSize, fontFamily: 'Cormorant', letterSpacing: '0.2em', textTransform: 'uppercase', color: soft }}>
-                  and party
-                </div>
-
-                {/* Member names */}
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: Math.round(height * 0.015) }}>
-                  {memberLines.map((name, i) => (
-                    <div key={i} style={{ display: 'flex', fontSize: nameSize, fontFamily: 'Cormorant', letterSpacing: '0.12em', color: dark, marginTop: i > 0 ? 6 : 0 }}>
-                      {name}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* QR Code */}
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: Math.round(height * 0.03) }}>
-              <div style={{ display: 'flex', borderRadius: 12, overflow: 'hidden' }}>
-                <img src={qrDataUrl} width={qrSize} height={qrSize} style={{ width: qrSize, height: qrSize }} />
-              </div>
-              <div style={{ display: 'flex', fontSize: scanSize, fontFamily: 'Cormorant', letterSpacing: '0.2em', textTransform: 'uppercase', color: soft, marginTop: Math.round(height * 0.012) }}>
-                scan to rsvp
-              </div>
-            </div>
-
-            {/* RSVP deadline */}
-            <div style={{ display: 'flex', fontSize: rsvpSize, fontFamily: 'Cormorant', letterSpacing: '0.2em', textTransform: 'uppercase', color: soft, marginTop: Math.round(height * 0.02), opacity: deadline ? 1 : 0 }}>
-              {deadline ? `RSVP by ${deadline}` : '.'}
-            </div>
-
-            {/* ── Gifting & Registry ── */}
-            {showGifting && (
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: Math.round(height * 0.025) }}>
-                {/* Decorative divider */}
-                <div style={{ display: 'flex', width: Math.round(width * 0.15), height: 1, backgroundColor: soft, opacity: 0.4 }} />
-
-                {/* Heading */}
-                <div style={{ display: 'flex', fontSize: giftingHeadingSize, fontFamily: 'CormorantBold', letterSpacing: '0.18em', textTransform: 'uppercase', color: dark, marginTop: Math.round(height * 0.015) }}>
-                  {gifting.heading}
-                </div>
-
-                {/* Message — render each line separately for clean formatting */}
-                {gifting.message && (
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 10, maxWidth: Math.round(width * 0.75) }}>
-                    {gifting.message.split(/\r?\n/).filter(Boolean).map((line, i) => (
-                      <div key={i} style={{ display: 'flex', fontSize: giftingBodySize, fontFamily: 'Cormorant', color: soft, lineHeight: 1.5, marginTop: i > 0 ? 2 : 0 }}>
-                        {line.trim()}
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* Payment / Bank details — render each line separately */}
-                {gifting.paymentLink && (
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 8 }}>
-                    {gifting.paymentLink.split('\n').filter(Boolean).map((line, i) => (
-                      <div key={i} style={{ display: 'flex', fontSize: giftingBodySize, fontFamily: 'Cormorant', color: dark, letterSpacing: '0.05em', marginTop: i > 0 ? 4 : 0 }}>
-                        {line.trim()}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+          {/* Content — absolutely positioned layers */}
+          {layers.map(l => renderLayerJsx(l, renderCtx))}
         </div>
       ),
       {

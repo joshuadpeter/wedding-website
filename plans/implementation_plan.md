@@ -37,6 +37,7 @@ graph TB
         DASH --> GUESTS["Guest Management"]
         DASH --> ANALYTICS["RSVP Analytics"]
         DASH --> SEATING["Seating Chart"]
+        DASH --> VENDORS["Vendor Management"]
         DASH --> EXPORT["Export Data"]
     end
 
@@ -69,7 +70,7 @@ graph TB
 | `attending_count` | INT | How many from this invite are attending |
 | `dietary_restrictions` | TEXT | Free-text dietary notes |
 | `message` | TEXT | Optional message from guest |
-| `table_assignment` | VARCHAR | Seating chart reference (nullable, Phase 3) |
+| `table_assignment` | VARCHAR | Seating chart reference (nullable) |
 | `invite_sent_at` | TIMESTAMP | When the invite was sent |
 | `rsvp_responded_at` | TIMESTAMP | When they responded |
 | `token_expires_at` | TIMESTAMP | Token expiration date |
@@ -78,6 +79,21 @@ graph TB
 | `is_active` | BOOLEAN | Can deactivate shared/compromised tokens |
 | `created_at` | TIMESTAMP | Record creation time |
 
+### `vendors` Table (Planned — Phase 7)
+| Column | Type | Description |
+|:-------|:-----|:------------|
+| `id` | UUID (PK) | Auto-generated primary key |
+| `invite_token` | VARCHAR(64) UNIQUE | Unique token for vendor forms |
+| `company_name` | VARCHAR | e.g., "Capture Photography" |
+| `contact_name` | VARCHAR | Point of contact |
+| `role` | VARCHAR | Photographer, Band, Caterer, etc. |
+| `email` | VARCHAR | Vendor email |
+| `phone` | VARCHAR | Vendor phone |
+| `staff_count` | INT | Number of vendor meals required |
+| `dietary_restrictions`| TEXT | Dietary needs for vendor staff |
+| `arrival_time` | VARCHAR | Expected load-in/arrival time |
+| `notes` | TEXT | Admin notes |
+
 ### `admin_users` Table
 | Column | Type | Description |
 |:-------|:-----|:------------|
@@ -85,15 +101,6 @@ graph TB
 | `email` | VARCHAR | Admin email |
 | `role` | ENUM | `owner` / `planner` |
 | `created_at` | TIMESTAMP | Account creation time |
-
-### `access_logs` Table
-| Column | Type | Description |
-|:-------|:-----|:------------|
-| `id` | UUID (PK) | Log entry ID |
-| `invite_token` | VARCHAR(64) FK | Which token was accessed |
-| `ip_address` | VARCHAR | Visitor IP (hashed for privacy) |
-| `user_agent` | TEXT | Browser/device info |
-| `accessed_at` | TIMESTAMP | Timestamp of access |
 
 ### `wedding_info` Table
 | Column | Type | Description |
@@ -108,265 +115,258 @@ graph TB
 
 ---
 
-## Unique Token Security System
-
-### How Tokens Work
-
-1. **Generation:** Each guest receives a cryptographically random token (32 bytes, base64url-encoded → 43 characters). This is NOT a predictable sequential ID.
-   ```
-   Example: https://yourwedding.com/rsvp/xK9mR2pL7vQw3nT8bF5hY1cU6dA4eJ0g_ZsXi
-   ```
-
-2. **Anti-Sharing Protections:**
-   - **Access Counting:** Each scan increments `access_count`. If a token is accessed an abnormally high number of times (configurable threshold, e.g., >10), the admin is alerted.
-   - **IP Logging:** Access from many different IPs flags suspicious activity.
-   - **Token Expiration:** Tokens expire after the RSVP deadline (configurable). Post-deadline scans see a "closed" page.
-   - **One-Time RSVP Lock:** Once an RSVP is submitted, the token is locked. Guests see a "Thank you" page with an option to *request* a change (which notifies the admin) rather than directly editing.
-   - **Deactivation:** Admin can instantly deactivate any compromised token.
-
-3. **QR Code Contents:** The QR encodes the full URL (`https://domain.com/rsvp/{token}`), nothing else. All sensitive data lives server-side.
-
----
-
 ## Proposed Changes
 
-### Phase 1 — Foundation & Landing Page ✅ COMPLETED
+### Phase 1–5 ✅ COMPLETED
 
-> Core website with beautiful design, couple info, and countdown timer.
-
-#### [NEW] Project Setup
-- Initialize Next.js 16 project with App Router
-- Set up Supabase project and database schema
-- Configure environment variables and deployment pipeline
-- Install dependencies: `qrcode`, `@supabase/supabase-js`, `@supabase/ssr`
-
-#### [NEW] [layout.tsx](file:///Users/quicksilver/Documents/Dev/AntiGravity/WeddingWebsite/app/layout.tsx)
-- Root layout with Google Fonts (e.g., Playfair Display for headings, Inter for body)
-- Meta tags, SEO, Open Graph configuration
-- Global CSS with design system (colors, typography, spacing variables)
-
-#### [NEW] [page.tsx](file:///Users/quicksilver/Documents/Dev/AntiGravity/WeddingWebsite/app/page.tsx)
-- Hero section with couple names, date, and elegant animation
-- Countdown timer to October 10, 2026
-- Wedding story / "Our Story" section
-- Venue information with map embed
-- Event schedule (ceremony, reception, after-party)
-- Registry links (optional)
-- Footer with contact info
-
-#### [NEW] [globals.css](file:///Users/quicksilver/Documents/Dev/AntiGravity/WeddingWebsite/app/globals.css)
-- Design tokens: elegant color palette (golds, ivories, deep greens — customizable)
-- Typography system with Playfair Display + Inter
-- Responsive breakpoints
-- Micro-animations and transitions
-- Glassmorphism effects for cards
+> Full details for all completed phases have been archived in [phases_1_to_5_archive.md](file:///Users/quicksilver/Documents/Dev/AntiGravity/WeddingWebsite/plans/phases_1_to_5_archive.md) for reference and learning.
+>
+> **Summary:** Core website, RSVP system with QR codes, Admin Dashboard (guest management, CSV import/export, analytics), Dynamic Settings, Security Audit (20 defects fixed), Invite Image Generation, Mobile Optimizations, Performance Tuning (Lighthouse 100/100/100/90+), Favicon.
 
 ---
 
-### Phase 2 — RSVP System & QR Codes ✅ COMPLETED
+### Phase 6 — Settings UX & Invite Editor v2 (CURRENT)
 
-> The core feature: unique invitations and RSVP handling.
+> Two upgrades: (1) Convert the settings sidebar to a dropdown for more content space, and (2) rebuild the invite editor with a dynamic text layer system.
 
-#### [NEW] [app/rsvp/[token]/page.tsx](file:///Users/quicksilver/Documents/Dev/AntiGravity/WeddingWebsite/app/rsvp/%5Btoken%5D/page.tsx)
-- Dynamic route that validates the token server-side
-- Pre-fills guest name and party info
-- RSVP form with:
-  - Attendance confirmation (attending / not attending)
-  - Number of guests attending (capped at `party_size`)
-  - Dietary restrictions per guest
-  - Optional personal message
-- Success/thank-you state after submission
-- "Already RSVP'd" state with change-request option
+#### 6A. Settings Sidebar → Dropdown
 
-#### [NEW] [app/api/rsvp/route.ts](file:///Users/quicksilver/Documents/Dev/AntiGravity/WeddingWebsite/app/api/rsvp/route.ts)
-- POST endpoint to submit RSVP
-- Server-side validation (token exists, not expired, not already submitted)
-- Rate limiting (max 5 submissions per token per hour)
-- Input sanitization
+**Problem:** The current sidebar (Homepage / RSVP Page / Invitations) takes 220px of horizontal space, leaving the content area cramped — especially for the invite editor which needs room for both a preview and controls.
 
-#### [NEW] [app/api/rsvp/[token]/route.ts](file:///Users/quicksilver/Documents/Dev/AntiGravity/WeddingWebsite/app/api/rsvp/%5Btoken%5D/route.ts)
-- GET endpoint to fetch guest data by token
-- Logs access to `access_logs` table
-- Returns only non-sensitive fields (name, party_size, rsvp_status)
+**Solution:** Replace the sidebar with a dropdown `<select>` or segmented control at the top of the settings page. The full page width is then available for content.
 
-#### [NEW] [app/invite-not-found/page.tsx](file:///Users/quicksilver/Documents/Dev/AntiGravity/WeddingWebsite/app/invite-not-found/page.tsx)
-- Elegant "Invitation Not Found" page
-- No information leakage (doesn't say "invalid token" vs "expired")
-- Link to contact the couple
+##### [MODIFY] `app/admin/settings/SettingsForm.tsx`
+- Replace the `settingsLayout` grid (sidebar + content) with a stacked layout:
+  1. A dropdown selector at the top: `Homepage | RSVP Page | Invitations`
+  2. The selected section's content below, taking the full width
+- Remove the `sidebar`, `sidebarLink`, `sidebarLinkActive` CSS classes
+
+##### [MODIFY] `app/admin/settings/settings.module.css`
+- Replace sidebar grid styles with a dropdown/segmented control
+- Content area becomes full-width
 
 ---
 
-### Phase 3 — Admin Dashboard ✅ COMPLETED
+#### 6B. Invite Editor v2 — Dynamic Text Layer System
 
-> Secure admin portal for managing the wedding.
+**Problem (v1):** The current editor has fixed, hardcoded elements (couple name, date, venue, etc.) with slider controls for size only. You can't adjust font family, color, or spacing per element. You also can't add, remove, or reorder lines.
 
-#### [NEW] [app/admin/login/page.tsx](file:///Users/quicksilver/Documents/Dev/AntiGravity/WeddingWebsite/app/admin/login/page.tsx)
-- Secure login form with email/password
-- Supabase Auth integration
-- Session management with HTTP-only cookies
+**Solution:** Replace the fixed elements with a **dynamic array of text layers**. Each layer is an object in an array with full control over every visual property. The preview updates live as any value changes.
 
-#### [NEW] [app/admin/layout.tsx](file:///Users/quicksilver/Documents/Dev/AntiGravity/WeddingWebsite/app/admin/layout.tsx)
-- Protected layout (redirects to login if unauthenticated)
-- Admin sidebar navigation
-- Dark-themed admin interface
+##### Data Model: `TextLayer`
 
-#### [NEW] [app/admin/dashboard/page.tsx](file:///Users/quicksilver/Documents/Dev/AntiGravity/WeddingWebsite/app/admin/dashboard/page.tsx)
-- Overview cards: total invited, RSVPs received, attending, declined, pending
-- Response rate percentage with visual chart
-- Recent RSVP activity feed
-- Alerts for suspicious token activity
+```typescript
+interface TextLayer {
+  id: string;              // unique ID (uuid)
+  label: string;           // human-readable name, e.g. "Couple Name 1"
+  type: LayerType;         // determines what content this layer renders (see below)
+  text?: string;           // only used when type = "text" — custom text content
+  fontFamily: string;      // "Cormorant" | "CormorantBold" | "GreatVibes"
+  fontSize: number;        // multiplier (e.g. 0.052 = 5.2% of image width)
+  color: string;           // hex, e.g. "#1a2844"
+  letterSpacing: string;   // CSS value, e.g. "0.18em"
+  textTransform: string;   // "uppercase" | "none"
+  marginTop: number;       // multiplier (e.g. 0.03 = 3% of image height)
+  textAlign: string;       // "center" | "left" | "right"
+}
 
-#### [NEW] [app/admin/guests/page.tsx](file:///Users/quicksilver/Documents/Dev/AntiGravity/WeddingWebsite/app/admin/guests/page.tsx)
-- Full guest list with search, sort, and filter
-- Bulk CSV import for guest list
-- Individual guest editing
-- Token generation (single or bulk)
-- QR code download (individual or bulk ZIP)
-- Invite status tracking (sent, opened, responded)
+type LayerType =
+  // Content auto-populated from site settings:
+  | "partner1"           // → "JOSHUA PETER" (from couple settings)
+  | "partner2"           // → "SASHA RAMDHAN"
+  | "wedding_date"       // → "October 10, 2026"
+  | "ceremony_time"      // → "2:00 PM"
+  | "venue_name"         // → "The Anchorage"
+  | "venue_address"      // → "Hart's Cut, Chaguaramas, Trinidad"
+  | "rsvp_deadline"      // → "RSVP by September 1st 2026"
+  // Content from guest-specific data:
+  | "guest_name"         // → "John & Jane Smith" (from invitation token)
+  | "party_heading"      // → "AND PARTY" (if party_size > 1)
+  | "party_members"      // → List of party member names
+  // Special rendered elements:
+  | "qr_code"            // → Renders the guest's RSVP QR code image
+  | "gifting"            // → Pulls gifting heading + message from site settings
+  // Freeform:
+  | "text"               // → Uses the `text` field for custom content
+```
 
-#### [NEW] [app/admin/invitations/page.tsx](file:///Users/quicksilver/Documents/Dev/AntiGravity/WeddingWebsite/app/admin/invitations/page.tsx)
-- Send digital invitations via email
-- Preview QR codes before sending
-- Track delivery status
-- Resend / revoke invitations
-- Bulk QR code export for printing (downloadable ZIP with labeled filenames)
+##### How Types Work
 
-#### [NEW] [app/admin/seating/page.tsx](file:///Users/quicksilver/Documents/Dev/AntiGravity/WeddingWebsite/app/admin/seating/page.tsx)
-- Visual drag-and-drop seating chart editor
-- Table layout configuration
-- Auto-suggest seating based on guest categories
-- Export seating chart as PDF
-- Guest-facing seating chart view (accessible after RSVP deadline)
+| Type | Content Source | Editable Text? | Use Case |
+|:-----|:-------------|:---------------|:---------|
+| `partner1` | Couple settings | No (auto) | "JOSHUA PETER" |
+| `partner2` | Couple settings | No (auto) | "SASHA RAMDHAN" |
+| `wedding_date` | Wedding date setting | No (auto) | "October 10, 2026" |
+| `ceremony_time` | Ceremony time setting | No (auto) | "2:00 PM" |
+| `venue_name` | Venue settings | No (auto) | "The Anchorage" |
+| `venue_address` | Venue settings | No (auto) | "Hart's Cut, Chaguaramas" |
+| `rsvp_deadline` | Token expiration | No (auto) | "RSVP by September 1st 2026" |
+| `guest_name` | Invitation data | No (auto) | "John & Jane Smith" |
+| `party_heading` | Party size logic | No (auto) | "AND PARTY" |
+| `party_members` | Party member list | No (auto) | Renders each member name |
+| `qr_code` | Generated QR | No (auto) | QR code image — `fontSize` controls size |
+| `gifting` | Gifting settings | No (auto) | Registry heading + message |
+| `text` | `text` field | **Yes** | Custom: "&", "reception to follow", poems, etc. |
+
+> **Key benefit:** When you change the venue name in Homepage settings, every invite layer with `type: "venue_name"` automatically updates — no need to manually edit invite text.
+
+In the editor UI, when a layer's type is set to anything other than `"text"`, the text input is hidden and replaced with a read-only preview showing the resolved content. The user can still change font, size, color, spacing, etc.
+
+##### Default Layer Presets
+
+P1 ships with a sensible default array (~9 layers) matching the current invite layout. Users can modify any layer, add new ones (e.g., a custom poem line), or delete ones they don't want.
+
+##### Editor UI
+
+Each layer is an **expandable row** in a list:
+
+```
+┌─────────────────────────────────────────────────────┐
+│ ▸ partner1               JOSHUA PETER    [↑][↓][✕] │
+├─────────────────────────────────────────────────────┤
+│ ▾ text                                              │
+│   Type:          [ text              ▾]             │
+│   Text:          [  &  ]                            │
+│   Font:          [ GreatVibes        ▾]             │
+│   Size:          [ 0.07    ]  Color: [■ #1a2844]   │
+│   Letter Spacing:[ 0em     ]  Transform: [none  ▾]  │
+│   Margin Top:    [ 0.005   ]  Align: [center    ▾]  │
+├─────────────────────────────────────────────────────┤
+│ ▾ venue_name                                        │
+│   Type:          [ venue_name        ▾]             │
+│   Preview:       THE ANCHORAGE  (auto-populated)    │
+│   Font:          [ CormorantBold     ▾]             │
+│   Size:          [ 0.026   ]  Color: [■ #1a2844]   │
+│   Letter Spacing:[ 0.15em  ]  Transform: [upper ▾]  │
+│   Margin Top:    [ 0.01    ]  Align: [center    ▾]  │
+├─────────────────────────────────────────────────────┤
+│ ▸ partner2               SASHA RAMDHAN  [↑][↓][✕] │
+│ ▸ qr_code                [QR preview]   [↑][↓][✕] │
+│ ▸ gifting                Registry info   [↑][↓][✕] │
+│ ...                                                │
+│                        [+ Add Layer]               │
+└─────────────────────────────────────────────────────┘
+```
+
+- **Collapsed**: Shows type + resolved content preview + reorder/delete buttons
+- **Expanded**: Shows type dropdown, conditional text input (only for `type: "text"`), and all style fields
+- **Type dropdown**: Changing the type instantly updates the preview with the new resolved content
+- **Live preview**: Updates instantly as any field value changes
+- **Reorder**: ↑/↓ buttons move layers in the array
+- **Delete**: ✕ removes a layer
+- **Add Layer**: Appends a new layer (defaults to `type: "text"` with placeholder content)
+
+##### Implementation Files
+
+###### [REWRITE] `app/admin/settings/InviteEditor.tsx`
+- Replace fixed slider UI with the dynamic layer list described above
+- State is an array of `TextLayer` objects
+- Each row is an accordion — collapsed shows type + preview, expanded shows type dropdown + style fields
+- Text input only shown when `type === "text"`
+- `onChange` callback passes the full array back to the parent form
+
+###### [REWRITE] `app/admin/settings/invite-editor.module.css`
+- New styles for accordion rows, input grids, reorder buttons
+
+###### [MODIFY] `app/api/invite/utils.ts`
+- Replace the current per-element multiplier fields with `p1Layers: TextLayer[]` and `p2Layers: TextLayer[]`
+- Export `DEFAULT_P1_LAYERS` and `DEFAULT_P2_LAYERS` arrays with the preset layout
+- Add `resolveLayerContent(layer, context)` function that returns the rendered text (or image element for `qr_code`) based on the layer's `type`:
+  - `partner1` → reads `context.partner1Name`
+  - `venue_name` → reads `context.venueName`
+  - `qr_code` → returns QR image element
+  - `gifting` → reads `context.giftingHeading` + `context.giftingMessage`
+  - `text` → returns `layer.text`
+
+###### [REWRITE] `app/api/invite/[token]/p1/route.tsx`
+- Replace the fixed JSX tree with a `.map()` over `config.template.p1Layers`
+- Each layer renders as a `<div>` with the layer's style properties
+- Template variables resolved via `resolveLayerContent()`
+
+###### [REWRITE] `app/api/invite/[token]/p2/route.tsx`
+- Same treatment as P1, iterating over `p2Layers`
+- Special handling for QR code layer (renders as image instead of text)
+
+###### [MODIFY] `app/api/invite/test/route.tsx`
+- Accept layer overrides from query params or POST body
+- Used by the "Generate Server Preview" button in the editor
+
+###### [MODIFY] `app/admin/settings/actions.ts`
+- Serialize the full layer arrays as JSON when saving
+
+###### [MODIFY] `app/admin/settings/page.tsx`
+- Parse layer arrays from `wedding_info` and pass to the form
+
+#### 🟡 Outstanding from v1
+- [ ] **Cross-Browser** — Verify on Safari, Firefox.
+- [ ] **Lighthouse Audit #2** — Final performance and accessibility audit.
 
 ---
 
-### Phase 4 — Advanced Features ✅ COMPLETED
+### Phase 7 — Vendor Management (NEW)
 
-> CSV import/export, admin settings page, dynamic content.
+> Dedicated portal for tracking vendors, their staff headcounts (for vendor meals), and day-of logistics, kept entirely separate from the guest list.
 
-- [x] CSV Import with auto-generated tokens (`papaparse`)
-- [x] CSV Export with proper escaping (`Papa.unparse`)
-- [x] Admin Settings page for dynamic website content
-- [x] Landing page fetches dynamic content from `wedding_info`
-- [x] RSVP confirmation view displays dynamic ceremony time and venue name
+#### 1. Admin: Vendor Portal (`/admin/vendors`)
+- A dedicated dashboard separate from Guest Management.
+- **Vendor List:** Add, edit, and categorize vendors by role (e.g., Photography, Catering, Coordinator).
+- **Meal Counter:** A summary stats bar showing the total number of "Vendor Meals" needed (kept separate from guest meal totals).
+- **Logistics Overview:** A printable run-sheet view showing all vendor arrival times, contact numbers, and meal requirements to hand to the day-of coordinator.
 
----
-
-### Phase 4.5 — Code Quality & Security Audit ✅ COMPLETED
-
-> Full codebase audit: 20 defects identified and fixed. See `claude_fixes.md` for full details.
-
-- [x] Security: `server-only` guard on `supabaseAdmin`, RLS lockdown, `requireAuth()` on all admin actions
-- [x] Data integrity: Atomic DB operations, CHECK/UNIQUE constraints, upsert optimization
-- [x] Type safety: Full TypeScript types for all tables, removed nearly all `as any` casts
-- [x] UX: Loading skeletons, error boundaries, styled not-found page, removed debug artifacts
-- [x] Code quality: CSS modules for inline styles, proper CSV handling, cleanup of dead files
+#### 2. Vendor: RSVP Flow
+- Vendors receive a unique link (e.g., `/vendor-rsvp/TOKEN`).
+- They land on a vendor-specific form (bypassing the standard guest landing page) where they confirm:
+  1. Total number of staff needing meals.
+  2. Any dietary restrictions for their team.
+  3. Confirmed arrival / load-in time.
+- This feeds directly back into the Admin Vendor Portal in real-time.
 
 ---
 
-### Phase 5 — Outstanding Work (CURRENT)
+### Phase 8 — Seating Chart & Venue Entry
 
-> [!IMPORTANT]
-> **Database Migration Required:** The schema changes from Phase 4.5 (CHECK constraint, UNIQUE constraint, RPC function, RLS policy changes) must be applied to the live Supabase database. See `README.md` → Database Migrations section.
+> End-to-end table management for admins, and seamless seat finding for guests arriving at the venue.
 
-#### 🟢 Recently Completed
-- [x] **Guest Editing** — Full modal editing of guest details, party members, ceremony/printed flags, RSVP deadline.
-- [x] **Bulk Guest Import** — Enhanced CSV import with member columns, printed_invite, rsvp_deadline. See `future_features/bulk_guest_and_invites.md`.
-- [x] **Gifting & Registry** — Token-gated gifting section on homepage + RSVP confirmation, admin-configurable.
-- [x] **RSVP Content Control** — All text on the RSVP page is configurable from Settings.
-- [x] **Invite Image Generation** — Per-guest P1/P2 image generation via `next/og` with background images, QR codes, guest names, gifting info.
-- [x] **Invite Preview & Download** — Per-guest preview modal + "Download All Invites" button.
-- [x] **Guest Arrival Time** — Separate arrival time field in settings; ceremony guests see arrival time, non-ceremony guests see cocktail time on invites.
+#### 1. Admin: Table Management (`/admin/seating`)
+- **Table Setup:** Ability to define tables with custom names/numbers (e.g., "Table 1", "Sweetheart Table") and capacity limits.
+- **Assignment Interface:** Visual interface to assign "Attending" guests (and their party members) to tables.
+- **Filtering:** Easily filter for "Attending but Unassigned" guests to ensure no one is missed.
+- **Export:** Generate a PDF or CSV of the final seating chart to hand to the caterer/venue.
 
-#### 🔴 Bugs
-- [x] **Settings page doesn't persist changes** — Added fallback: if `upsert` fails (no UNIQUE constraint), uses delete+insert per section.
-- [x] **MacOS/Safari file picker** — Replaced `button.onClick → input.click()` with native `<label htmlFor>` approach which Safari follows natively.
+#### 2. Guest: Individual Seat Finder (Personal QR)
+- When a guest scans their personal RSVP QR code *after* the seating chart is finalised, their personalised landing page will display their assigned table number.
 
-- [x] **Bulk Select & Delete** — Checkbox column + bulk action toolbar with multi-guest delete, ZIP, PDF.
-- [x] **Bulk ZIP Download** — Download All Invites as single ZIP via `jszip` (toolbar + selection).
-- [x] **Print-Ready PDF** — Collate `printed_invite` guests into duplex 5×7 PDF via `pdf-lib` (toolbar + selection).
-- [x] **RSVP Expiry Column** — `token_expires_at` shown in guest table with expired (red) and upcoming (amber) highlighting.
-
-#### 🟡 Features to Build
-- [x] **Search & Filter** — Real-time text search + status/ceremony/printed filter dropdowns + "Clear Filters" button.
-- [x] **Compact / Expanded View** — Toggle between full and compact table views, persisted in localStorage.
-- [x] **Summary Stats Bar** — Total Guests / Attending / Declined / Pending / Total Heads counts at top of guest list.
-- [x] **Guest Tag Field** — Free-form tag column with autocomplete, pill badge, filter dropdown, CSV support.
-- [x] **Collapsible Sidebar** — Icon-only mode with smooth transition, localStorage persistence, active link highlighting.
-- [x] **Table Layout Optimization** — Full-width container, tighter padding, horizontal scroll, compact action buttons.
-- [x] **Image Gallery** — Photo gallery section on the landing page with masonry grid and lightbox viewer.
-- [x] **Interactive Venue Map** — Google Maps embed configured in admin settings.
-- [x] **Admin RSVP Override** — Edit guest RSVP status and member attendance directly from the admin panel.
-- [x] **RSVP Background** — Configurable background image for RSVP pages.
-- [x] **Configurable RSVP Text** — Attendance question, party member text, and solo guest message all editable in settings.
-
-#### 🔵 Polish (Phase 6 — UI Polish & Design Refresh)
-- [x] **Admin Guest Table** — Table hover/zebra (dusty-blue oklch tint), modal entrance animations (overlay fade + panel spring scale-up), save feedback pop-in animation.
-- [x] **Landing Page** — Staggered gallery reveal animations (`--stagger` CSS variable + `galleryReveal` keyframe), detail card opacity transitions.
-- [ ] **Invite Image Fonts** — Review and adjust font size multipliers on P1/P2.
-- [x] **RSVP Page** — Accent glow focus rings, button scale+shadow hover, active press feedback, party member slide-in animation (`slideInMembers`), solo message slide-in.
-- [x] **Settings Page** — Save success pop-in animation (green pill with spring easing).
-- [x] **Mobile Polish** — RSVP: stacked radio buttons, 48px min-height buttons, 16px font-size (prevents iOS zoom), full-width layout. Landing: footer nav overlap fixed (`padding-block-end` clearance). All sections verified at 375px.
-- [x] **Mobile Testing** — Browser-automated tests at 375×812 across: Landing (hero, story, gallery, footer), RSVP solo guest, RSVP party of 4 (ceremony), RSVP party of 3 with deadline. All pass.
-- [ ] **Cross-Browser** — Verify on Chrome, Safari, Firefox.
-- [ ] **Lighthouse Audit** — Performance and accessibility targeting 90+ scores.
-
-#### 🟢 Deployment
-- [x] Configure production Supabase with all schema changes
-- [x] Deploy Next.js app to Vercel — site is live
-- [x] Version control — private GitHub repo at `joshuadpeter/wedding-website`, SSH, initial commit `86cd172`
-- [ ] Set up custom domain (if desired)
-- [ ] Configure production environment variables (done via Vercel dashboard)
+#### 3. Guest: Global Seat Finder (Venue QR)
+- A new public, mobile-first route (e.g., `/seating` or `/find-seat`).
+- Admins can print a single **"Global Venue QR Code"** for a sign at the venue entrance.
+- Guests scan this code to open a searchable directory, type their name, and instantly reveal their table assignment.
 
 ---
 
 ## User Review Required
 
 > [!IMPORTANT]
-> **Prerequisites:** You'll need to install **Node.js** (v20+) on your machine. I recommend using [Homebrew](https://brew.sh) → `brew install node`. We'll also need to set up a free [Supabase](https://supabase.com) account and a free [Vercel](https://vercel.com) account for deployment.
-
-> [!IMPORTANT]
 > **Domain Name:** Do you have a custom domain in mind? (e.g., `janeandjohn2026.com`). Vercel provides free `*.vercel.app` subdomains, but a custom domain makes the QR codes and invitations look much more polished.
 
-> [!IMPORTANT]
-> **Design Theme:** The plan uses an elegant gold/ivory/deep-green palette with serif typography. Please share any preferences for colors, style (modern minimal vs. classic elegant vs. romantic floral), or a mood board if you have one.
-
-> [!WARNING]
-> **Email Sending:** Sending invitation emails requires a transactional email service. [Resend](https://resend.com) offers 3,000 free emails/month which is plenty for 150–300 guests. You'll need a verified sending domain for professional delivery.
-
-## Open Questions
-
-1. **Couple Names:** What are the names to display on the website? (Used for hero section, page titles, meta tags)
-2. **Venue Details:** Do you have ceremony and reception venue names/addresses to include?
-3. **Plus-Ones Policy:** Should guests be allowed to add plus-ones, or is the party size strictly pre-defined by you?
-4. **Content Sections:** Beyond the core sections (Our Story, Venue, Schedule, RSVP), are there any specific sections you want? (e.g., Wedding Party, Travel & Accommodation, FAQ, Dress Code)
-5. **Multilingual:** Do you need the site in more than one language?
-6. **Photo Assets:** Do you have engagement photos or couple photos ready to use on the site?
+> [!TIP]
+> **Seating Chart Privacy:** For the Global Venue QR Code, do you want guests to see a full alphabetical list of *everyone's* seats (traditional approach), or should they only see their own seat after successfully searching for their name (privacy-first approach)?
 
 ---
 
 ## Verification Plan
 
 ### Automated Tests
-```bash
-# Unit tests for token generation and validation
-npm run test:unit
-
-# Integration tests for RSVP API endpoints
-npm run test:integration
-
-# E2E tests for guest and admin flows
-npx playwright test
-```
+- Test table assignment constraints (preventing over-filling tables).
+- Verify Global Seat Finder search correctly matches names.
+- Verify Vendor meals do not leak into Guest RSVP totals.
+- Verify invite editor saves/loads positions correctly across page refresh.
 
 ### Manual Verification
-- **QR Code Testing:** Generate test QR codes and scan with multiple devices (iOS/Android)
-- **RSVP Flow:** Complete end-to-end RSVP submission with test tokens
-- **Admin Dashboard:** Verify all CRUD operations, filtering, export
-- **Security Testing:** Attempt access with invalid/expired/deactivated tokens
-- **Responsive Testing:** Verify on mobile, tablet, and desktop breakpoints
-- **Performance:** Lighthouse audit targeting 90+ scores across all metrics
-- **Cross-Browser:** Test on Chrome, Safari, Firefox, and mobile browsers
+- Open the Invite Editor, drag text layers, save, then generate an actual invite image to confirm positions match.
+- Generate the Venue Entry QR, scan it on a physical phone, and test searching for a guest.
+- Log into Admin, create tables, assign guests, and generate the export.
+- Create a vendor, access the vendor RSVP link, submit staff count, and verify the admin dashboard updates correctly.
+- Run the **final Lighthouse audit**.
 
 ---
 
@@ -374,17 +374,8 @@ npx playwright test
 
 | Phase | Status | Milestone |
 |:------|:-------|:----------|
-| **Phase 1** | ✅ Done | Landing page with design system, animations, responsive layout |
-| **Phase 2** | ✅ Done | RSVP system with token auth, server actions, styled error pages |
-| **Phase 2.5** | ✅ Done | Full TypeScript conversion |
-| **Phase 3** | ✅ Done | Admin dashboard, guest management, QR codes, login/auth |
-| **Phase 4** | ✅ Done | CSV import/export, admin settings, dynamic content |
-| **Phase 4.5** | ✅ Done | Security audit — 20 defects fixed |
-| **Phase 5** | 🔄 Current | Bug fixes, new features, invite image generation, mobile polish, deployment |
-| **Feature: Bulk Import** | ✅ Done | Enhanced CSV with members, printed_invite flag |
-| **Feature: Settings Expansion** | ✅ Done | Gifting, RSVP content, invite template config |
-| **Feature: Invite Generation** | ✅ Done | P1/P2 image API, preview modal, download all, arrival/cocktail time |
-| **Feature: Bulk Actions** | ✅ Done | Multi-select, bulk delete, ZIP download, print-ready PDF, selection-scoped ZIP/PDF |
-| **Feature: Guest UX** | ✅ Done | Search/filter bar, compact/expanded view toggle, summary stats bar |
-| **Phase 6** | 🔲 Planned | UI polish & design refresh (admin, landing, invites, RSVP, mobile) |
+| **Phase 1-5** | ✅ Done | Core site, RSVP, Admin, Settings, Security, Performance ([archive](file:///Users/quicksilver/Documents/Dev/AntiGravity/WeddingWebsite/plans/phases_1_to_5_archive.md)) |
+| **Phase 6** | 🔄 Current | **Settings dropdown + Invite Editor v2 (dynamic text layers)** |
+| **Phase 7** | 🔲 Planned | **Vendor Management & Vendor Meals** |
+| **Phase 8** | 🔲 Planned | **Seating Chart Management & Venue Entry QR Search** |
 | **🎯 Wedding** | **October 10, 2026** | **🎉** |

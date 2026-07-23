@@ -3,6 +3,7 @@ import {
   loadFonts, getFontConfig, getImageAsDataUrl,
   fetchWeddingConfig, fetchGuestByToken, buildGuestNameString,
   getInviteDimensions, formatDeadline,
+  buildLayerContext, renderLayerJsx, getEffectiveLayers,
 } from '../../utils';
 
 export const runtime = 'nodejs';
@@ -11,11 +12,7 @@ export const runtime = 'nodejs';
  * GET /api/invite/[token]/p1
  * 
  * Generates Page 1 (front) of the invite as a PNG image.
- * - Background from invite_template config
- * - Couple names, date, venue, time from wedding_info
- * - Guest name from the guest record
- * - "reception to follow" conditional on ceremony_invited
- * - RSVP deadline if token_expires_at is set
+ * Uses the dynamic TextLayer[] system to render all elements.
  */
 export async function GET(
   _request: Request,
@@ -45,21 +42,31 @@ export async function GET(
       bgDataUrl = await getImageAsDataUrl(config.template.page1ImageUrl);
     }
 
-    // Font sizes
-    const nameSize = Math.round(width * 0.052);
-    const ampSize = Math.round(width * 0.07);
-    const smallCaps = Math.round(width * 0.016);
-    const dateSize = Math.round(width * 0.035);
-    const venueNameSize = Math.round(width * 0.026);
-    const venueSubSize = Math.round(width * 0.017);
-    const timeSize = Math.round(width * 0.045);
-    const receptionSize = Math.round(width * 0.038);
-    const rsvpSize = Math.round(width * 0.015);
-    const dark = '#1a2844';
-    const soft = '#2c3e5a';
-
+    // ── Determine display time based on ceremony vs cocktail guest ──
     const displayTime = guest.ceremony_invited ? config.guestArrivalTime : config.cocktailTime;
-    const receptionText = guest.ceremony_invited ? 'reception to follow' : '';
+
+    // ── Build member list for the layer context ──
+    const members = guest.guest_members || [];
+    const namedMembers = members.filter(m => m.first_name?.trim());
+    const totalSlots = Math.max(0, guest.party_size - 1);
+    const memberNames: string[] = [];
+    for (const m of namedMembers) {
+      memberNames.push([m.first_name, m.last_name].filter(Boolean).join(' ').trim());
+    }
+    for (let i = namedMembers.length; i < totalSlots; i++) {
+      memberNames.push(`Guest ${i + 1}`);
+    }
+
+    // ── Build context + get layers ──
+    const layerCtx = buildLayerContext(config, {
+      guestName,
+      memberNames,
+      deadline,
+      displayTime,
+    });
+
+    const layers = getEffectiveLayers('p1', config.template);
+    const renderCtx = { layerCtx, width, height };
 
     return new ImageResponse(
       (
@@ -72,7 +79,7 @@ export async function GET(
             width: '100%',
             height: '100%',
             fontFamily: 'Cormorant',
-            color: dark,
+            color: '#1a2844',
             backgroundColor: '#e8eff6',
             position: 'relative',
           }}
@@ -86,66 +93,8 @@ export async function GET(
             )}
           </div>
 
-          {/* Content */}
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '60px 40px' }}>
-            {/* Couple name 1 */}
-            <div style={{ display: 'flex', fontSize: nameSize, fontFamily: 'Cormorant', letterSpacing: '0.18em', textTransform: 'uppercase' }}>
-              {config.partner1}
-            </div>
-
-            {/* Ampersand */}
-            <div style={{ display: 'flex', fontSize: ampSize, fontFamily: 'GreatVibes', color: dark, marginTop: Math.round(height * 0.005) }}>
-              &amp;
-            </div>
-
-            {/* Couple name 2 */}
-            <div style={{ display: 'flex', fontSize: nameSize, fontFamily: 'Cormorant', letterSpacing: '0.18em', textTransform: 'uppercase', marginTop: Math.round(height * 0.005) }}>
-              {config.partner2}
-            </div>
-
-            {/* "Together with their families / invite {name} / to celebrate" */}
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: Math.round(height * 0.03) }}>
-              <div style={{ display: 'flex', fontSize: smallCaps, fontFamily: 'Cormorant', letterSpacing: '0.25em', textTransform: 'uppercase', color: soft }}>
-                together with their families
-              </div>
-              <div style={{ display: 'flex', fontSize: smallCaps, fontFamily: 'Cormorant', letterSpacing: '0.25em', textTransform: 'uppercase', color: soft, marginTop: 6 }}>
-                invite {guestName}
-              </div>
-              <div style={{ display: 'flex', fontSize: smallCaps, fontFamily: 'Cormorant', letterSpacing: '0.25em', textTransform: 'uppercase', color: soft, marginTop: 6 }}>
-                to celebrate their wedding
-              </div>
-            </div>
-
-            {/* Date */}
-            <div style={{ display: 'flex', fontSize: dateSize, fontFamily: 'Cormorant', letterSpacing: '0.1em', textTransform: 'uppercase', marginTop: Math.round(height * 0.035) }}>
-              {config.weddingDate}
-            </div>
-
-            {/* Venue */}
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: Math.round(height * 0.022) }}>
-              <div style={{ display: 'flex', fontSize: venueNameSize, fontFamily: 'CormorantBold', letterSpacing: '0.18em', textTransform: 'uppercase' }}>
-                {config.venueName}
-              </div>
-              <div style={{ display: 'flex', fontSize: venueSubSize, fontFamily: 'Cormorant', color: soft, letterSpacing: '0.18em', textTransform: 'uppercase', marginTop: 8 }}>
-                {config.venueAddress}
-              </div>
-            </div>
-
-            {/* Time — ceremony time for ceremony guests, reception time for reception-only */}
-            <div style={{ display: 'flex', fontSize: timeSize, fontFamily: 'Cormorant', letterSpacing: '0.08em', marginTop: Math.round(height * 0.028) }}>
-              {displayTime}
-            </div>
-
-            {/* "reception to follow" */}
-            <div style={{ display: 'flex', fontSize: receptionSize, fontFamily: 'GreatVibes', color: soft, marginTop: Math.round(height * 0.008), opacity: receptionText ? 1 : 0 }}>
-              {receptionText || '.'}
-            </div>
-
-            {/* RSVP deadline */}
-            <div style={{ display: 'flex', fontSize: rsvpSize, fontFamily: 'Cormorant', letterSpacing: '0.2em', textTransform: 'uppercase', color: soft, marginTop: Math.round(height * 0.03), opacity: deadline ? 1 : 0 }}>
-              {deadline ? `RSVP by ${deadline}` : '.'}
-            </div>
-          </div>
+          {/* Content — absolutely positioned layers */}
+          {layers.map(l => renderLayerJsx(l, renderCtx))}
         </div>
       ),
       {

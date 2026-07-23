@@ -32,12 +32,6 @@
 - [x] Reduced motion support (`prefers-reduced-motion`)
 - [x] Focus-visible accessibility styles
 
-### Verification
-- [x] Dev server runs without errors
-- [x] All sections render correctly
-- [ ] Lighthouse performance audit
-- [ ] Mobile device testing
-
 ## Phase 2: RSVP System & QR Codes ✅
 - [x] Set up Supabase project (Schema SQL created)
 - [x] Create database schema (guests, admin_users, access_logs, wedding_info)
@@ -89,28 +83,120 @@
 - [x] Add `loading.tsx` and `error.tsx` (DEFECT-019)
 - [x] Delete stale root `package-lock.json` (DEFECT-020)
 
-## Phase 5: Outstanding Work
+## Phase 5: Polish & Performance ✅
+- [x] Mobile token persistence (`force-dynamic` on landing page)
+- [x] Fix guest data loading on mobile (switched to `supabaseAdmin` for token lookup)
+- [x] Mobile nav bar visibility (font size + transparency)
+- [x] Photo Gallery with lightbox viewer
+- [x] Interactive Venue Map (Google Maps embed)
+- [x] Guest Editing from admin panel
+- [x] Image gallery on landing page
+- [x] Lighthouse Audit #1 — Accessibility 100, Best Practices 100, SEO 100, Performance 79→90+
+- [x] Convert images to `next/image` for WebP optimisation
+- [x] Configure `next.config.mjs` remote patterns for Supabase
+- [x] Custom favicon (J&S monogram with transparent background)
+- [x] Deploy to Vercel
 
-### Bugs to Fix
-- [ ] **Settings page doesn't update the live website** — The `upsert` requires a `UNIQUE` constraint on `wedding_info.section` that must be applied to the live Supabase database. Run the migration SQL in the Supabase SQL Editor (see `schema.sql` sections 4 & 5).
-- [ ] Fix MacOS/Safari file picker popup issue for CSV Import (drag-and-drop works as workaround)
+## Phase 6: Settings UX & Invite Editor v2 ✅
 
-### Database Migrations Required
-- [ ] Run the new schema additions against the live Supabase database:
+> Convert sidebar to dropdown and rebuild editor with dynamic, type-based text layers
+
+### 6A. Settings Dropdown ✅
+- [x] Convert `SettingsForm` layout from sidebar to top dropdown selector
+- [x] Update `settings.module.css` for full-width content area
+
+### 6B. Dynamic Layer System Data Model ✅
+- [x] Define `TextLayer` and `LayerType` interfaces
+- [x] Export `DEFAULT_P1_LAYERS` and `DEFAULT_P2_LAYERS` in `utils.ts`
+- [x] Build `resolveLayerContent` helper for auto-populating types (venue, names, etc.)
+
+### 6C. Invite Editor v2 UI ✅
+- [x] Rebuild `InviteEditor` to manage `TextLayer[]` state
+- [x] Build expandable accordion row for each layer
+- [x] Add layer reordering (↑/↓) and deletion (✕)
+- [x] Add "Add Layer" functionality
+- [x] Implement Type dropdown with conditional text input
+
+### 6D. API Generation Updates ✅
+- [x] Refactor `/p1/route.tsx` to `.map()` over `p1Layers` and render dynamically
+- [x] Refactor `/p2/route.tsx` to `.map()` over `p2Layers` (with QR code handling)
+- [x] Update `test/route.tsx` to accept layer arrays from query/body
+- [x] Ensure `actions.ts` saves the full layer array to Supabase
+
+### 6E. Free-Form X/Y Positioning ✅
+- [x] Add `x` and `y` fields to `TextLayer` interface (0–1 fractions of width/height)
+- [x] Replace `marginTop` flow layout with absolute positioning in `renderLayerJsx`
+- [x] Update all route files (p1, p2, test) to remove flex-column wrapper
+- [x] Add Position X / Position Y controls in InviteEditor
+- [x] Update preview overlay to use absolute positioning
+- [x] Calibrate default layer positions to match existing stacked layout
+
+### 6F. Date Format, Gifting Preview & Sticky Preview ✅
+- [x] Add `DateFormat` type and `dateFormat` field to `TextLayer` interface
+- [x] Build `formatDateDisplay` helper with 5 format options (default, MDY, DMY, short, long)
+- [x] Export `DATE_FORMAT_OPTIONS` array for dropdown UI
+- [x] Wire `resolveLayerContent` and `resolveLayerPreview` to use `dateFormat`
+- [x] Add Date Format dropdown to InviteEditor (only for `wedding_date` / `rsvp_deadline` types)
+- [x] Fix gifting preview to render heading + message lines + payment details (not just label)
+- [x] Pass `giftingPaymentLink` from SettingsForm to InviteEditor
+- [x] Make preview image sticky so it follows scroll when editing layers below
+- [x] Re-export `formatDateDisplay`, `DATE_FORMAT_OPTIONS`, `DateFormat` from `utils.tsx`
+
+## Phase 6.5: Final Polish 🔲
+- [ ] **Cross-Browser** — Verify on Safari, Firefox
+- [ ] **Lighthouse Audit #2** — Final performance & accessibility audit before launch
+
+## Phase 7: Vendor Management 🔲
+
+> Dedicated portal for tracking vendors, staff headcounts, and day-of logistics
+
+### Database
+- [ ] Create `vendors` table in Supabase (id, invite_token, company_name, contact_name, role, email, phone, staff_count, dietary_restrictions, arrival_time, notes)
+- [ ] Add RLS policies for vendor table
+
+### Admin Portal (`/admin/vendors`)
+- [ ] Vendor list — add, edit, delete, categorize by role
+- [ ] Vendor meal counter (separate from guest totals)
+- [ ] Logistics overview — printable run-sheet with arrival times, contacts, meal requirements
+- [ ] Generate vendor invite links
+
+### Vendor RSVP Flow
+- [ ] `/vendor-rsvp/[token]` route — vendor-specific form
+- [ ] Vendor confirms: staff count needing meals, dietary restrictions, arrival time
+- [ ] Real-time updates back to admin portal
+
+## Phase 8: Seating Chart & Venue Entry 🔲
+
+> Table management for admins, and seamless seat finding for guests at the venue
+
+### Admin: Table Management (`/admin/seating`)
+- [ ] Table setup — define tables with names/numbers and capacity limits
+- [ ] Assignment interface — drag or assign attending guests to tables
+- [ ] Filter "Attending but Unassigned" guests
+- [ ] Export seating chart as PDF or CSV
+
+### Guest: Individual Seat Finder (Personal QR)
+- [ ] Show table assignment on personalised landing page after seating is finalised
+- [ ] Admin toggle to control when seating info becomes visible to guests
+
+### Guest: Global Seat Finder (Venue QR)
+- [ ] New mobile-first route (`/seating` or `/find-seat`)
+- [ ] Generate "Global Venue QR Code" for venue entrance sign
+- [ ] Searchable guest directory — type name, reveal table assignment
+- [ ] Privacy-first: only show matching guest's seat (not full list)
+
+---
+
+## Outstanding / Parking Lot
+
+### Database Migrations
+- [ ] Run schema additions against live Supabase database (if not already applied):
   - `ALTER TABLE` for CHECK constraint on `rsvp_status`
   - `ALTER TABLE` for UNIQUE constraint on `wedding_info.section`
   - `CREATE FUNCTION` for `increment_access_count`
   - `REVOKE` anon write access + add anon SELECT policy on `wedding_info`
 
-### Features to Add
-- [ ] **Mobile Polish**: Deep-dive review of mobile layout, touch targets, responsiveness
-- [ ] **Image Gallery**: Photo gallery on the landing page
-- [ ] **Interactive Venue Map**: Embed or custom map for venue location
-- [ ] **Travel & Accommodations**: Section with hotel and travel info
-- [ ] **Guest Editing**: Edit existing guest details from admin panel
-- [ ] **Search & Filter**: Search/sort/filter on guest list
-
-### Deployment
-- [ ] Configure production Supabase database with all schema changes
-- [ ] Deploy to Vercel
-- [ ] Set up custom domain (if desired)
+### Future Considerations
+- [ ] **Travel & Accommodations** — Section with hotel and travel info
+- [ ] **Custom Domain** — Set up a custom domain for the wedding site
+- [ ] **Email Notifications** — Send digital invitations with embedded QR codes via Resend

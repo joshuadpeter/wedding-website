@@ -687,8 +687,10 @@ export default function GuestManager({ initialGuests, baseUrl }: { initialGuests
       const a = document.createElement('a');
       a.href = url;
       a.download = `invites_${new Date().toISOString().slice(0, 10)}.zip`;
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       setZipProgress(null);
     } catch (err: any) {
       alert(`ZIP download failed: ${err.message}`);
@@ -731,8 +733,10 @@ export default function GuestManager({ initialGuests, baseUrl }: { initialGuests
       const a = document.createElement('a');
       a.href = url;
       a.download = `printed_invites_${new Date().toISOString().slice(0, 10)}.pdf`;
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       setPdfProgress(null);
     } catch (err: any) {
       alert(`PDF generation failed: ${err.message}`);
@@ -1306,13 +1310,16 @@ export default function GuestManager({ initialGuests, baseUrl }: { initialGuests
                     setInviteDownloading(true);
                     try {
                       const res = await fetch(`/api/invite/${selectedGuestForInvite.invite_token}/p${invitePage}`);
+                      if (!res.ok) throw new Error(`Server returned ${res.status}`);
                       const blob = await res.blob();
                       const url = URL.createObjectURL(blob);
                       const a = document.createElement('a');
                       a.href = url;
                       a.download = `${selectedGuestForInvite.last_name}_invite_p${invitePage}.png`;
+                      document.body.appendChild(a);
                       a.click();
-                      URL.revokeObjectURL(url);
+                      document.body.removeChild(a);
+                      setTimeout(() => URL.revokeObjectURL(url), 1000);
                     } catch (err: any) {
                       alert(`Download failed: ${err.message}`);
                     }
@@ -1328,16 +1335,18 @@ export default function GuestManager({ initialGuests, baseUrl }: { initialGuests
                   onClick={async () => {
                     setInviteDownloading(true);
                     try {
-                      // Download both pages
                       for (const pg of [1, 2]) {
                         const res = await fetch(`/api/invite/${selectedGuestForInvite.invite_token}/p${pg}`);
+                        if (!res.ok) throw new Error(`Server returned ${res.status}`);
                         const blob = await res.blob();
                         const url = URL.createObjectURL(blob);
                         const a = document.createElement('a');
                         a.href = url;
                         a.download = `${selectedGuestForInvite.last_name}_invite_p${pg}.png`;
+                        document.body.appendChild(a);
                         a.click();
-                        URL.revokeObjectURL(url);
+                        document.body.removeChild(a);
+                        setTimeout(() => URL.revokeObjectURL(url), 1000);
                       }
                     } catch (err: any) {
                       alert(`Download failed: ${err.message}`);

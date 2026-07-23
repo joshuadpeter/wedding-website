@@ -80,6 +80,17 @@ export default async function SettingsPage() {
   });
   const inviteTemplate = parseSection('invite_template', {
     page1ImageUrl: '', page2ImageUrl: '',
+    // v2 layer arrays
+    p1Layers: undefined as any,
+    p2Layers: undefined as any,
+    // Legacy editor config
+    coupleNameSize: 0.052, ampersandSize: 0.07, inviteTextSize: 0.016,
+    dateSize: 0.035, venueNameSize: 0.026, venueAddressSize: 0.017,
+    timeSize: 0.045, receptionTextSize: 0.038, rsvpDeadlineSize: 0.015,
+    primaryColor: '#1a2844', secondaryColor: '#2c3e5a',
+    p2PrimaryNameSize: 0.035, p2HeadingSize: 0.03, p2MemberNameSize: 0.022,
+    p2ScanTextSize: 0.016, p2RsvpSize: 0.015, qrSizeMultiplier: 0.3,
+    // Legacy
     guestNameX: 50, guestNameY: 30, guestNameFontSize: 48, guestNameColor: '#ffffff',
     qrX: 50, qrY: 70, qrSize: 200,
     memberListX: 50, memberListY: 30,
@@ -152,19 +163,9 @@ export default async function SettingsPage() {
             // Phase 2c: Invite Template
             invitePage1ImageUrl: inviteTemplate.page1ImageUrl,
             invitePage2ImageUrl: inviteTemplate.page2ImageUrl,
-            inviteGuestNameX: inviteTemplate.guestNameX,
-            inviteGuestNameY: inviteTemplate.guestNameY,
-            inviteGuestNameFontSize: inviteTemplate.guestNameFontSize,
-            inviteGuestNameColor: inviteTemplate.guestNameColor,
-            inviteQrX: inviteTemplate.qrX,
-            inviteQrY: inviteTemplate.qrY,
-            inviteQrSize: inviteTemplate.qrSize,
-            inviteMemberListX: inviteTemplate.memberListX,
-            inviteMemberListY: inviteTemplate.memberListY,
-            inviteRsvpByX: inviteTemplate.rsvpByX,
-            inviteRsvpByY: inviteTemplate.rsvpByY,
-            inviteRsvpByFontSize: inviteTemplate.rsvpByFontSize,
-            inviteRsvpByColor: inviteTemplate.rsvpByColor,
+            // v2 Layer arrays
+            inviteP1Layers: inviteTemplate.p1Layers,
+            inviteP2Layers: inviteTemplate.p2Layers,
           }} 
         />
       </div>

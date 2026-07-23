@@ -175,6 +175,12 @@ export async function saveRsvpSettings(prevState: SettingsActionState, formData:
 export async function saveInviteTemplateSettings(prevState: SettingsActionState, formData: FormData): Promise<SettingsActionState> {
   const now = new Date().toISOString();
 
+  // Parse v2 layer arrays from hidden inputs
+  let p1Layers;
+  let p2Layers;
+  try { p1Layers = JSON.parse((formData.get('inviteP1Layers') as string) || 'null'); } catch { p1Layers = undefined; }
+  try { p2Layers = JSON.parse((formData.get('inviteP2Layers') as string) || 'null'); } catch { p2Layers = undefined; }
+
   return upsertSections([
     {
       section: 'invite_template',
@@ -182,21 +188,11 @@ export async function saveInviteTemplateSettings(prevState: SettingsActionState,
       content: JSON.stringify({
         page1ImageUrl: (formData.get('invitePage1ImageUrl') as string) || '',
         page2ImageUrl: (formData.get('invitePage2ImageUrl') as string) || '',
-        guestNameX: parseFloat((formData.get('inviteGuestNameX') as string) || '50') || 50,
-        guestNameY: parseFloat((formData.get('inviteGuestNameY') as string) || '30') || 30,
-        guestNameFontSize: parseInt((formData.get('inviteGuestNameFontSize') as string) || '48') || 48,
-        guestNameColor: (formData.get('inviteGuestNameColor') as string) || '#ffffff',
-        qrX: parseFloat((formData.get('inviteQrX') as string) || '50') || 50,
-        qrY: parseFloat((formData.get('inviteQrY') as string) || '70') || 70,
-        qrSize: parseInt((formData.get('inviteQrSize') as string) || '200') || 200,
-        memberListX: parseFloat((formData.get('inviteMemberListX') as string) || '50') || 50,
-        memberListY: parseFloat((formData.get('inviteMemberListY') as string) || '30') || 30,
-        rsvpByX: parseFloat((formData.get('inviteRsvpByX') as string) || '50') || 50,
-        rsvpByY: parseFloat((formData.get('inviteRsvpByY') as string) || '40') || 40,
-        rsvpByFontSize: parseInt((formData.get('inviteRsvpByFontSize') as string) || '24') || 24,
-        rsvpByColor: (formData.get('inviteRsvpByColor') as string) || '#ffffff',
+        p1Layers,
+        p2Layers,
       }),
       updated_at: now,
     },
   ]);
 }
+

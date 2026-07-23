@@ -2,82 +2,73 @@
   max-width: 1060px;
 }
 
-/* ── Sidebar Layout ──────────────────────────────── */
+/* ── Stacked Layout (replaces sidebar grid) ─────── */
 .settingsLayout {
-  display: grid;
-  grid-template-columns: 220px 1fr;
-  gap: var(--space-xl);
-  align-items: start;
-}
-
-.sidebar {
-  position: sticky;
-  top: var(--space-lg);
   display: flex;
   flex-direction: column;
+  gap: var(--space-lg);
+}
+
+/* Segmented Control — pill-shaped tab bar at top */
+.segmentedControl {
+  display: flex;
   gap: 0.25rem;
   background: white;
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-lg);
-  padding: var(--space-sm);
+  padding: 0.3rem;
   box-shadow: var(--shadow-sm);
+  width: fit-content;
 }
 
-.sidebarLink {
+.segmentTab {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.65rem 0.85rem;
-  border-radius: var(--radius-md);
+  gap: 0.5rem;
+  padding: 0.55rem 1.1rem;
+  border-radius: calc(var(--radius-lg) - 0.15rem);
   font-size: var(--text-sm);
   font-weight: 500;
   color: var(--color-text-soft);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all 0.18s ease;
   border: none;
   background: transparent;
-  text-align: left;
-  width: 100%;
+  white-space: nowrap;
 }
 
-.sidebarLink:hover {
+.segmentTab:hover {
   background: var(--color-bg);
   color: var(--color-text);
 }
 
-.sidebarLinkActive {
-  composes: sidebarLink;
-  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+.segmentTabActive {
+  composes: segmentTab;
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
   color: var(--color-accent);
   font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
 }
 
-.sidebarIcon {
-  font-size: 1.15rem;
+.segmentIcon {
+  font-size: 1.1rem;
   line-height: 1;
   flex-shrink: 0;
 }
 
-/* Mobile: horizontal tabs */
+/* Mobile: scroll horizontally if needed */
 @media (max-width: 768px) {
-  .settingsLayout {
-    grid-template-columns: 1fr;
-    gap: var(--space-md);
-  }
-
-  .sidebar {
-    position: static;
-    flex-direction: row;
+  .segmentedControl {
+    width: 100%;
     overflow-x: auto;
-    padding: 0.35rem;
-    gap: 0.15rem;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
   }
+  .segmentedControl::-webkit-scrollbar { display: none; }
 
-  .sidebarLink,
-  .sidebarLinkActive {
-    white-space: nowrap;
-    flex-shrink: 0;
-    padding: 0.5rem 0.75rem;
+  .segmentTab,
+  .segmentTabActive {
+    padding: 0.5rem 0.85rem;
     font-size: var(--text-xs);
   }
 }
