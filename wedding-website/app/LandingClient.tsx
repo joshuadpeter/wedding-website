@@ -128,14 +128,20 @@ export default function LandingClient({
     : allTimelineEvents.filter((e: { ceremonyOnly: boolean }) => !e.ceremonyOnly);
 
   // ── Parse a countdown target date ─────────────────────────
-  // Try to parse the wedding date string to create a countdown target
+  // Pin to EDT (UTC-4) so the countdown is consistent on Vercel (UTC) and localhost.
   const WEDDING_DATE = (() => {
     try {
-      // Try common formats like "October 10, 2026"
+      // Parse the date string (e.g. "October 10, 2026") into components
       const parsed = new Date(weddingDateStr);
-      if (!isNaN(parsed.getTime())) return parsed;
+      if (!isNaN(parsed.getTime())) {
+        // Rebuild with explicit EDT offset so the target is always midnight EDT
+        const year = parsed.getUTCFullYear();
+        const month = String(parsed.getUTCMonth() + 1).padStart(2, '0');
+        const day = String(parsed.getUTCDate()).padStart(2, '0');
+        return new Date(`${year}-${month}-${day}T00:00:00-04:00`);
+      }
     } catch { /* fallback */ }
-    return new Date("2026-10-10T16:00:00-04:00");
+    return new Date("2026-10-10T00:00:00-04:00");
   })();
 
   // ── State & hooks ─────────────────────────────────────────
