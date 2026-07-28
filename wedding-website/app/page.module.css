@@ -234,6 +234,53 @@
   font-size: var(--text-2xl);
   color: var(--color-gold-soft);
   font-style: italic;
+  animation: celebratePulse 2s ease-in-out infinite;
+}
+
+@keyframes celebratePulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+
+/* ── Confetti ──────────────────────────────────────────────── */
+.confettiContainer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 100;
+  overflow: hidden;
+}
+
+.confettiPiece {
+  position: absolute;
+  left: var(--cx);
+  top: var(--cy);
+  width: var(--cs);
+  height: calc(var(--cs) * 0.6);
+  background: var(--cc);
+  border-radius: 2px;
+  opacity: 0;
+  transform: rotate(var(--cr));
+  animation: confettiFall var(--cdur) var(--cd) ease-in forwards;
+}
+
+.confettiPiece:nth-child(even) {
+  border-radius: 50%;
+  height: var(--cs);
+}
+
+@keyframes confettiFall {
+  0% {
+    opacity: 1;
+    transform: translateY(0) rotate(var(--cr)) scale(1);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(100vh) rotate(calc(var(--cr) + 720deg)) scale(0.3);
+  }
 }
 
 /* Hero Scroll Indicator */

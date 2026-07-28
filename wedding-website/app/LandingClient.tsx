@@ -161,6 +161,10 @@ export default function LandingClient({
   // Particles: generate only on client to avoid hydration mismatch from Math.random()
   const [particles, setParticles] = useState<Array<{key: number; x: string; y: string; size: string; delay: string; duration: string}>>([]);
 
+  // Confetti pieces for countdown completion celebration
+  const confettiColors = ['#e8a87c', '#d4a574', '#c9956b', '#b8860b', '#daa520', '#f5deb3', '#ffd700', '#e6c89c', '#d4af37', '#f0e68c'];
+  const [confettiPieces, setConfettiPieces] = useState<Array<{key: number; x: string; y: string; rotation: string; delay: string; color: string; size: string; duration: string}>>([]);
+
   useEffect(() => {
     setParticles(
       Array.from({ length: 20 }, (_, i) => ({
@@ -170,6 +174,18 @@ export default function LandingClient({
         size: `${Math.random() * 4 + 2}px`,
         delay: `${Math.random() * 5}s`,
         duration: `${Math.random() * 10 + 10}s`,
+      }))
+    );
+    setConfettiPieces(
+      Array.from({ length: 50 }, (_, i) => ({
+        key: i,
+        x: `${Math.random() * 100}%`,
+        y: `${-10 - Math.random() * 20}%`,
+        rotation: `${Math.random() * 360}deg`,
+        delay: `${Math.random() * 3}s`,
+        color: confettiColors[Math.floor(Math.random() * confettiColors.length)],
+        size: `${Math.random() * 8 + 4}px`,
+        duration: `${Math.random() * 2 + 3}s`,
       }))
     );
   }, []);
@@ -217,7 +233,27 @@ export default function LandingClient({
 
           <div className={styles.countdown} aria-label="Countdown to wedding day">
             {time.complete ? (
-              <p className={styles.countdownComplete}>Today is the day! 🎉</p>
+              <>
+                <div className={styles.confettiContainer} aria-hidden="true">
+                  {confettiPieces.map(p => (
+                    <span
+                      key={p.key}
+                      className={styles.confettiPiece}
+                      style={{
+                        '--cx': p.x,
+                        '--cy': p.y,
+                        '--cr': p.rotation,
+                        '--cd': p.delay,
+                        '--cc': p.color,
+                        '--cs': p.size,
+                        '--cdur': p.duration,
+                      } as React.CSSProperties}
+                    />
+                  ))}
+                </div>
+                <p className={styles.countdownComplete}>Today is the day! 🎉</p>
+              </>
+
             ) : (
               <>
                 <CountdownUnit value={time.days} label="Days" />
