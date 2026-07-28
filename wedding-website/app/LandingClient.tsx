@@ -131,10 +131,8 @@ export default function LandingClient({
   // Pin to EDT (UTC-4) so the countdown is consistent on Vercel (UTC) and localhost.
   const WEDDING_DATE = (() => {
     try {
-      // Parse the date string (e.g. "October 10, 2026") into components
       const parsed = new Date(weddingDateStr);
       if (!isNaN(parsed.getTime())) {
-        // Rebuild with explicit EDT offset so the target is always midnight EDT
         const year = parsed.getUTCFullYear();
         const month = String(parsed.getUTCMonth() + 1).padStart(2, '0');
         const day = String(parsed.getUTCDate()).padStart(2, '0');
@@ -161,9 +159,9 @@ export default function LandingClient({
   // Particles: generate only on client to avoid hydration mismatch from Math.random()
   const [particles, setParticles] = useState<Array<{key: number; x: string; y: string; size: string; delay: string; duration: string}>>([]);
 
-  // Confetti pieces for countdown completion celebration
-  const confettiColors = ['#e8a87c', '#d4a574', '#c9956b', '#b8860b', '#daa520', '#f5deb3', '#ffd700', '#e6c89c', '#d4af37', '#f0e68c'];
-  const [confettiPieces, setConfettiPieces] = useState<Array<{key: number; x: string; y: string; rotation: string; delay: string; color: string; size: string; duration: string}>>([]);
+  // Firework embers for countdown completion celebration
+  const emberColors = ['#ffd700', '#ffb347', '#ff6b35', '#e8a87c', '#daa520', '#fff4c4', '#ffe0a0', '#ffcc00'];
+  const [fireworkEmbers, setFireworkEmbers] = useState<Array<{key: number; originX: number; originY: number; angle: number; dist: number; delay: string; color: string; size: number; duration: string; glow: string}>>([]);
 
   useEffect(() => {
     setParticles(
@@ -176,18 +174,32 @@ export default function LandingClient({
         duration: `${Math.random() * 10 + 10}s`,
       }))
     );
-    setConfettiPieces(
-      Array.from({ length: 50 }, (_, i) => ({
-        key: i,
-        x: `${Math.random() * 100}%`,
-        y: `${-10 - Math.random() * 20}%`,
-        rotation: `${Math.random() * 360}deg`,
-        delay: `${Math.random() * 3}s`,
-        color: confettiColors[Math.floor(Math.random() * confettiColors.length)],
-        size: `${Math.random() * 8 + 4}px`,
-        duration: `${Math.random() * 2 + 3}s`,
-      }))
-    );
+    // Create 3 burst points at staggered times
+    const bursts = [
+      { x: 50, y: 45, delay: 0, count: 35 },
+      { x: 30, y: 35, delay: 0.4, count: 30 },
+      { x: 70, y: 40, delay: 0.8, count: 30 },
+    ];
+    const embers: typeof fireworkEmbers = [];
+    let key = 0;
+    for (const burst of bursts) {
+      for (let i = 0; i < burst.count; i++) {
+        const color = emberColors[Math.floor(Math.random() * emberColors.length)];
+        embers.push({
+          key: key++,
+          originX: burst.x,
+          originY: burst.y,
+          angle: Math.random() * 360,
+          dist: 80 + Math.random() * 250,
+          delay: `${burst.delay + Math.random() * 0.1}s`,
+          color,
+          size: Math.random() * 5 + 2,
+          duration: `${4 + Math.random() * 1.5}s`,
+          glow: color,
+        });
+      }
+    }
+    setFireworkEmbers(embers);
   }, []);
 
   useEffect(() => {
@@ -234,22 +246,29 @@ export default function LandingClient({
           <div className={styles.countdown} aria-label="Countdown to wedding day">
             {time.complete ? (
               <>
-                <div className={styles.confettiContainer} aria-hidden="true">
-                  {confettiPieces.map(p => (
-                    <span
-                      key={p.key}
-                      className={styles.confettiPiece}
-                      style={{
-                        '--cx': p.x,
-                        '--cy': p.y,
-                        '--cr': p.rotation,
-                        '--cd': p.delay,
-                        '--cc': p.color,
-                        '--cs': p.size,
-                        '--cdur': p.duration,
-                      } as React.CSSProperties}
-                    />
-                  ))}
+                <div className={styles.fireworkContainer} aria-hidden="true">
+                  {fireworkEmbers.map(p => {
+                    const rad = (p.angle * Math.PI) / 180;
+                    const tx = Math.cos(rad) * p.dist;
+                    const ty = Math.sin(rad) * p.dist;
+                    return (
+                      <span
+                        key={p.key}
+                        className={styles.ember}
+                        style={{
+                          '--ox': `${p.originX}%`,
+                          '--oy': `${p.originY}%`,
+                          '--etx': `${tx}px`,
+                          '--ety': `${ty}px`,
+                          '--ed': p.delay,
+                          '--ec': p.color,
+                          '--es': `${p.size}px`,
+                          '--edur': p.duration,
+                          '--eg': p.glow,
+                        } as React.CSSProperties}
+                      />
+                    );
+                  })}
                 </div>
                 <p className={styles.countdownComplete}>Today is the day! 🎉</p>
               </>

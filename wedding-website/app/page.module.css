@@ -242,8 +242,8 @@
   50% { transform: scale(1.05); }
 }
 
-/* ── Confetti ──────────────────────────────────────────────── */
-.confettiContainer {
+/* ── Firework Embers ───────────────────────────────────────── */
+.fireworkContainer {
   position: fixed;
   inset: 0;
   pointer-events: none;
@@ -251,35 +251,69 @@
   overflow: hidden;
 }
 
-.confettiPiece {
+.ember {
   position: absolute;
-  left: var(--cx);
-  top: var(--cy);
-  width: var(--cs);
-  height: calc(var(--cs) * 0.6);
-  background: var(--cc);
-  border-radius: 2px;
-  opacity: 0;
-  transform: rotate(var(--cr));
-  animation: confettiFall var(--cdur) var(--cd) ease-in forwards;
-}
-
-.confettiPiece:nth-child(even) {
+  left: var(--ox);
+  top: var(--oy);
+  width: var(--es);
+  height: var(--es);
+  background: var(--ec);
   border-radius: 50%;
-  height: var(--cs);
+  opacity: 0;
+  box-shadow:
+    0 0 6px 2px var(--eg),
+    0 0 12px 4px color-mix(in srgb, var(--eg) 50%, transparent);
+  animation: emberBurst var(--edur) var(--ed) ease-out forwards;
 }
 
-@keyframes confettiFall {
+@keyframes emberBurst {
+  /* Fast outward burst */
   0% {
     opacity: 1;
-    transform: translateY(0) rotate(var(--cr)) scale(1);
+    transform: translate(0, 0) scale(0.3);
+    box-shadow:
+      0 0 8px 3px var(--eg),
+      0 0 20px 8px color-mix(in srgb, var(--eg) 60%, transparent);
   }
-  25% {
+  8% {
     opacity: 1;
+    transform: translate(
+      calc(var(--etx) * 0.7),
+      calc(var(--ety) * 0.7)
+    ) scale(1.2);
+    box-shadow:
+      0 0 10px 4px var(--eg),
+      0 0 25px 10px color-mix(in srgb, var(--eg) 50%, transparent);
+  }
+  /* Peak — hold briefly */
+  15% {
+    opacity: 1;
+    transform: translate(
+      var(--etx),
+      var(--ety)
+    ) scale(1);
+    box-shadow:
+      0 0 8px 3px var(--eg),
+      0 0 16px 6px color-mix(in srgb, var(--eg) 40%, transparent);
+  }
+  /* Slow ember drift downward */
+  50% {
+    opacity: 0.7;
+    transform: translate(
+      var(--etx),
+      calc(var(--ety) + 120px)
+    ) scale(0.7);
+    box-shadow:
+      0 0 4px 2px color-mix(in srgb, var(--eg) 50%, transparent),
+      0 0 8px 3px color-mix(in srgb, var(--eg) 20%, transparent);
   }
   100% {
     opacity: 0;
-    transform: translateY(100vh) rotate(calc(var(--cr) + 720deg)) scale(0.3);
+    transform: translate(
+      var(--etx),
+      calc(var(--ety) + 300px)
+    ) scale(0.2);
+    box-shadow: 0 0 2px 1px transparent;
   }
 }
 
