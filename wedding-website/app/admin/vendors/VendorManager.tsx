@@ -224,6 +224,7 @@ function EditVendorModal({
   const [mealsNeeded, setMealsNeeded] = useState(vendor.meals_needed || 0);
   const [dietary, setDietary] = useState(vendor.dietary_restrictions || '');
   const [arrivalTime, setArrivalTime] = useState(vendor.arrival_time || '');
+  const [rsvpResponded, setRsvpResponded] = useState(vendor.rsvp_responded ?? false);
   const [fieldOverrides, setFieldOverrides] = useState<Record<string, boolean | null>>(
     (vendor.field_overrides as Record<string, boolean | null>) || {}
   );
@@ -253,6 +254,7 @@ function EditVendorModal({
       dietaryRestrictions: dietary,
       arrivalTime,
       fieldOverrides: Object.keys(cleanOverrides).length > 0 ? cleanOverrides : null,
+      rsvpResponded,
     });
     onClose();
   };
@@ -297,6 +299,15 @@ function EditVendorModal({
             <div className={styles.inputGroup}>
               <label>Phone</label>
               <input type="tel" value={phone} onChange={e => setPhone(e.target.value)} />
+            </div>
+          </div>
+          <div className={styles.formRow}>
+            <div className={styles.inputGroup}>
+              <label>Response Status</label>
+              <select value={rsvpResponded ? 'responded' : 'pending'} onChange={e => setRsvpResponded(e.target.value === 'responded')}>
+                <option value="pending">Pending (not responded)</option>
+                <option value="responded">Responded</option>
+              </select>
             </div>
           </div>
           <div className={styles.formRow}>
@@ -417,6 +428,13 @@ export default function VendorManager({
                 dietary_restrictions: data.dietaryRestrictions || null,
                 arrival_time: data.arrivalTime || null,
                 field_overrides: data.fieldOverrides || null,
+                rsvp_responded: data.rsvpResponded ?? v.rsvp_responded,
+                rsvp_responded_at:
+                  data.rsvpResponded === false
+                    ? null
+                    : data.rsvpResponded && !v.rsvp_responded_at
+                      ? new Date().toISOString()
+                      : v.rsvp_responded_at,
               }
             : v
         )
