@@ -142,28 +142,50 @@
 - [x] Make preview image sticky so it follows scroll when editing layers below
 - [x] Re-export `formatDateDisplay`, `DATE_FORMAT_OPTIONS`, `DateFormat` from `utils.tsx`
 
-## Phase 6.5: Final Polish 🔲
-- [ ] **Cross-Browser** — Verify on Safari, Firefox
-- [ ] **Lighthouse Audit #2** — Final performance & accessibility audit before launch
+### 6G. Countdown Timer & Celebration Effects ✅
+- [x] Fix countdown timezone mismatch (localhost vs Vercel) — pin to explicit EDT offset (`-04:00`)
+- [x] Add divider style selector to invite editor (solid, dashed, dotted, double, ornamental SVGs)
+- [x] Update app icon (`app/icon.png`) — white background with rounded edges
+- [x] Add firework ember celebration when countdown reaches zero
+  - 3 staggered burst centers (center, left, right) with ~95 glowing sparks
+  - Gold/amber/orange embers pop outward then slowly drift down (~5s animation)
+  - Box-shadow glow effect that fades as embers cool
+  - Pulsing "Today is the day! 🎉" text with `celebratePulse` animation
 
-## Phase 7: Vendor Management 🔲
+## Phase 7: Vendor Management ✅
 
 > Dedicated portal for tracking vendors, staff headcounts, and day-of logistics
 
-### Database
-- [ ] Create `vendors` table in Supabase (id, invite_token, company_name, contact_name, role, email, phone, staff_count, dietary_restrictions, arrival_time, notes)
-- [ ] Add RLS policies for vendor table
+### Database ✅
+- [x] Create `vendors` table in Supabase (id, invite_token, company_name, contact_name, role, email, phone, staff_attending, meals_needed, dietary_restrictions, arrival_time, notes, rsvp_responded)
+- [x] Add RLS policies for vendor table
 
-### Admin Portal (`/admin/vendors`)
-- [ ] Vendor list — add, edit, delete, categorize by role
-- [ ] Vendor meal counter (separate from guest totals)
-- [ ] Logistics overview — printable run-sheet with arrival times, contacts, meal requirements
-- [ ] Generate vendor invite links
+### Admin Portal (`/admin/vendors`) ✅
+- [x] Vendor list — add, edit, delete, categorize by role (Photographer, Videographer, Caterer, Band/DJ, Florist, Coordinator, Decorator, Baker, Transport, Bartender, Other)
+- [x] Stats bar — total vendors, staff on-site, vendor meals, response rate
+- [x] Per-vendor field visibility toggles (staff attending, meals, dietary, arrival, phone, email)
+- [x] Generate vendor RSVP links with copy-to-clipboard
+- [x] Expandable row details with edit/delete
+- [x] Run-sheet PDF generation (client-side via `pdf-lib` + `@pdf-lib/fontkit`)
+  - [x] Calligraphy letterhead with Great Vibes font (dynamic couple names + date from settings)
+  - [x] Summary cards, meals callout, vendor cards grouped by role
+  - [x] Page numbers and footers on every page
+  - [x] WinAnsi-safe text encoding
 
-### Vendor RSVP Flow
-- [ ] `/vendor-rsvp/[token]` route — vendor-specific form
-- [ ] Vendor confirms: staff count needing meals, dietary restrictions, arrival time
-- [ ] Real-time updates back to admin portal
+### Vendor RSVP Flow ✅
+- [x] `/vendor-rsvp/[token]` route — vendor-specific centered form
+- [x] Vendor confirms: staff count, meals needed, dietary restrictions, arrival time, notes
+- [x] Real-time updates back to admin portal
+- [x] Thank you page with "Update My Details" button to re-edit
+
+### Vendor Form Settings (Admin) ✅
+- [x] Customisable design: background image, card background (color picker), card radius, accent color
+- [x] Typography: heading/body font (14 fonts available), heading/body font sizes
+- [x] Typography: heading/body colors with color pickers
+- [x] Content: heading, subheading, submit button label, thank you title/body
+- [x] Default form field toggles
+- [x] Live preview panel showing all changes in real time
+- [x] Google Fonts import for vendor RSVP page (Great Vibes, Lora, Montserrat, Raleway, Lato, Merriweather, Dancing Script, Josefin Sans, Libre Baskerville)
 
 ## Phase 8: Seating Chart & Venue Entry 🔲
 
@@ -184,6 +206,10 @@
 - [ ] Generate "Global Venue QR Code" for venue entrance sign
 - [ ] Searchable guest directory — type name, reveal table assignment
 - [ ] Privacy-first: only show matching guest's seat (not full list)
+
+## Phase 9: Final Polish (Pre-Launch) 🔲
+- [ ] **Cross-Browser** — Verify on Safari, Firefox
+- [ ] **Lighthouse Audit #2** — Final performance & accessibility audit before launch
 
 ---
 

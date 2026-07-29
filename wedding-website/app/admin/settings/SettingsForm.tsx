@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState, useEffect, useState, useRef, useCallback } from 'react';
-import { saveHomepageSettings, saveRsvpSettings, saveInviteTemplateSettings, type SettingsActionState } from './actions';
+import { saveHomepageSettings, saveRsvpSettings, saveInviteTemplateSettings, saveVendorFormSettings, type SettingsActionState } from './actions';
 import InviteEditor from './InviteEditor';
 import type { TextLayer } from '@/app/api/invite/shared';
 import { DEFAULT_P1_LAYERS, DEFAULT_P2_LAYERS } from '@/app/api/invite/shared';
@@ -63,14 +63,40 @@ interface SettingsData {
   // v2 Layer arrays
   inviteP1Layers?: TextLayer[];
   inviteP2Layers?: TextLayer[];
+  // Vendor Form
+  vendorForm: {
+    backgroundUrl: string;
+
+    cardBg: string;
+    cardRadius: string;
+    accentColor: string;
+    headingFont: string;
+    headingSize: string;
+    bodyFont: string;
+    bodySize: string;
+    headingColor: string;
+    bodyColor: string;
+    heading: string;
+    subheading: string;
+    submitLabel: string;
+    thankYouTitle: string;
+    thankYouBody: string;
+    showStaffAttending: boolean;
+    showMealsNeeded: boolean;
+    showDietaryRestrictions: boolean;
+    showArrivalTime: boolean;
+    showPhone: boolean;
+    showEmail: boolean;
+  };
 }
 
-type SettingsView = 'homepage' | 'rsvp' | 'invite';
+type SettingsView = 'homepage' | 'rsvp' | 'invite' | 'vendor';
 
 const NAV_ITEMS: { id: SettingsView; icon: string; label: string }[] = [
   { id: 'homepage', icon: '🏠', label: 'Homepage' },
   { id: 'rsvp', icon: '📋', label: 'RSVP Page' },
   { id: 'invite', icon: '🎨', label: 'Invitations' },
+  { id: 'vendor', icon: '🏢', label: 'Vendor Form' },
 ];
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
@@ -82,15 +108,18 @@ export default function SettingsForm({ initialData }: { initialData: SettingsDat
   const [hpState, hpAction, hpPending] = useActionState(saveHomepageSettings, null);
   const [rsvpState, rsvpAction, rsvpPending] = useActionState(saveRsvpSettings, null);
   const [invState, invAction, invPending] = useActionState(saveInviteTemplateSettings, null);
+  const [vendorState, vendorAction, vendorPending] = useActionState(saveVendorFormSettings, null);
 
   // ── Success flash per view ──
   const [hpSuccess, setHpSuccess] = useState(false);
   const [rsvpSuccess, setRsvpSuccess] = useState(false);
   const [invSuccess, setInvSuccess] = useState(false);
+  const [vendorSuccess, setVendorSuccess] = useState(false);
 
   useEffect(() => { if (hpState?.success) { setHpSuccess(true); const t = setTimeout(() => setHpSuccess(false), 3000); return () => clearTimeout(t); } }, [hpState]);
   useEffect(() => { if (rsvpState?.success) { setRsvpSuccess(true); const t = setTimeout(() => setRsvpSuccess(false), 3000); return () => clearTimeout(t); } }, [rsvpState]);
   useEffect(() => { if (invState?.success) { setInvSuccess(true); const t = setTimeout(() => setInvSuccess(false), 3000); return () => clearTimeout(t); } }, [invState]);
+  useEffect(() => { if (vendorState?.success) { setVendorSuccess(true); const t = setTimeout(() => setVendorSuccess(false), 3000); return () => clearTimeout(t); } }, [vendorState]);
 
   // ── Homepage: shared state ──
   const [photoPreview, setPhotoPreview] = useState<string | null>(initialData.storyPhotoUrl || null);
@@ -129,6 +158,27 @@ export default function SettingsForm({ initialData }: { initialData: SettingsDat
   const [rsvpBgPreview, setRsvpBgPreview] = useState<string | null>(initialData.rsvpBackgroundUrl || null);
   const [rsvpBgUploading, setRsvpBgUploading] = useState(false);
   const rsvpBgInputRef = useRef<HTMLInputElement>(null);
+
+  // ── Vendor Form Background: shared state ──
+  const [vendorBgUrl, setVendorBgUrl] = useState(initialData.vendorForm.backgroundUrl || '');
+  const [vendorBgPreview, setVendorBgPreview] = useState<string | null>(initialData.vendorForm.backgroundUrl || null);
+  const [vendorBgUploading, setVendorBgUploading] = useState(false);
+  const vendorBgInputRef = useRef<HTMLInputElement>(null);
+
+  const [vendorAccentColor, setVendorAccentColor] = useState(initialData.vendorForm.accentColor || '#d4af37');
+  const [vendorHeadingColor, setVendorHeadingColor] = useState(initialData.vendorForm.headingColor || '#1a1a2e');
+  const [vendorBodyColor, setVendorBodyColor] = useState(initialData.vendorForm.bodyColor || '#333');
+  const [vendorHeadingFont, setVendorHeadingFont] = useState(initialData.vendorForm.headingFont || 'Playfair Display');
+  const [vendorHeadingSize, setVendorHeadingSize] = useState(initialData.vendorForm.headingSize || '1.75');
+  const [vendorBodyFont, setVendorBodyFont] = useState(initialData.vendorForm.bodyFont || 'Inter');
+  const [vendorBodySize, setVendorBodySize] = useState(initialData.vendorForm.bodySize || '0.9375');
+  const [vendorCardBg, setVendorCardBg] = useState(initialData.vendorForm.cardBg || '#ffffff');
+  const [vendorCardRadius, setVendorCardRadius] = useState(initialData.vendorForm.cardRadius || '16');
+  const [vendorHeading, setVendorHeading] = useState(initialData.vendorForm.heading || 'Vendor Information');
+  const [vendorSubheading, setVendorSubheading] = useState(initialData.vendorForm.subheading || 'Please confirm your team details for the event.');
+  const [vendorSubmitLabel, setVendorSubmitLabel] = useState(initialData.vendorForm.submitLabel || 'Submit Details');
+  const [vendorThankYouTitle, setVendorThankYouTitle] = useState(initialData.vendorForm.thankYouTitle || 'Thank You!');
+  const [vendorThankYouBody, setVendorThankYouBody] = useState(initialData.vendorForm.thankYouBody || "We've received your details. See you at the event!");
 
   // ── Image upload helpers ──
   const uploadImage = async (file: File): Promise<string | null> => {
@@ -193,6 +243,18 @@ export default function SettingsForm({ initialData }: { initialData: SettingsDat
     finally { setRsvpBgUploading(false); }
   };
   const handleRemoveRsvpBg = () => { setRsvpBgPreview(null); setRsvpBgUrl(''); if (rsvpBgInputRef.current) rsvpBgInputRef.current.value = ''; };
+
+  const handleVendorBgChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => setVendorBgPreview(ev.target?.result as string);
+    reader.readAsDataURL(file);
+    setVendorBgUploading(true);
+    try { const url = await uploadImage(file); if (url) setVendorBgUrl(url); else alert('Upload failed.'); }
+    finally { setVendorBgUploading(false); }
+  };
+  const handleRemoveVendorBg = () => { setVendorBgPreview(null); setVendorBgUrl(''); if (vendorBgInputRef.current) vendorBgInputRef.current.value = ''; };
 
   // ── Gallery upload handlers ──
   const handleGalleryUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -770,6 +832,256 @@ export default function SettingsForm({ initialData }: { initialData: SettingsDat
             </div>
 
             <SaveBar state={invState} showSuccess={invSuccess} isPending={invPending} label="Save Invitation Settings" />
+          </form>
+        )}
+
+        {/* ──────────────────────── VENDOR FORM ──────────────────────── */}
+        {activeView === 'vendor' && (
+          <form action={vendorAction} className={styles.form}>
+
+            {/* Section 1: Form Content */}
+            <div className={styles.sectionGroup}>
+              <h2 className={styles.sectionTitle}>Form Content</h2>
+              <p className={styles.sectionHint}>What vendors see when they open their RSVP link.</p>
+              <div className={styles.inputGroup}>
+                <label htmlFor="vendorFormHeading">Page Heading</label>
+                <input type="text" id="vendorFormHeading" name="vendorFormHeading" value={vendorHeading} onChange={e => setVendorHeading(e.target.value)} placeholder="Vendor Information" />
+              </div>
+              <div className={styles.inputGroup}>
+                <label htmlFor="vendorFormSubheading">Instructions</label>
+                <textarea id="vendorFormSubheading" name="vendorFormSubheading" rows={2} value={vendorSubheading} onChange={e => setVendorSubheading(e.target.value)} placeholder="Please confirm your team details for the event." />
+              </div>
+              <div className={styles.inputGroup}>
+                <label htmlFor="vendorFormSubmitLabel">Submit Button Text</label>
+                <input type="text" id="vendorFormSubmitLabel" name="vendorFormSubmitLabel" value={vendorSubmitLabel} onChange={e => setVendorSubmitLabel(e.target.value)} placeholder="Submit Details" />
+              </div>
+              <h3 className={styles.subsectionTitle}>After Submission</h3>
+              <div className={styles.inputGroup}>
+                <label htmlFor="vendorFormThankYouTitle">Confirmation Heading</label>
+                <input type="text" id="vendorFormThankYouTitle" name="vendorFormThankYouTitle" value={vendorThankYouTitle} onChange={e => setVendorThankYouTitle(e.target.value)} placeholder="Thank You!" />
+              </div>
+              <div className={styles.inputGroup}>
+                <label htmlFor="vendorFormThankYouBody">Confirmation Message</label>
+                <textarea id="vendorFormThankYouBody" name="vendorFormThankYouBody" rows={2} value={vendorThankYouBody} onChange={e => setVendorThankYouBody(e.target.value)} placeholder="We've received your details. See you at the event!" />
+              </div>
+            </div>
+
+            {/* Section 2: Appearance */}
+            <div className={styles.sectionGroup}>
+              <h2 className={styles.sectionTitle}>Appearance</h2>
+              <p className={styles.sectionHint}>Customize the look of the vendor RSVP page.</p>
+              <div className={styles.inputGroup}>
+                <label>Background Image</label>
+                <div className={styles.photoUploadArea}>
+                  {vendorBgPreview ? (
+                    <div className={styles.photoPreviewContainer}>
+                      <img src={vendorBgPreview} alt="Vendor form background" className={styles.photoPreview} />
+                      <button type="button" className={styles.removePhotoBtn} onClick={handleRemoveVendorBg} aria-label="Remove background">✕</button>
+                    </div>
+                  ) : (
+                    <div className={styles.photoDropzone} onClick={() => vendorBgInputRef.current?.click()}>
+                      <span className={styles.photoDropzoneIcon}>🏢</span>
+                      <span>Click to upload background</span>
+                      <span className={styles.photoDropzoneHint}>JPG, PNG — 1920×1080 or larger recommended</span>
+                    </div>
+                  )}
+                  <input ref={vendorBgInputRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={handleVendorBgChange} className={styles.hiddenFileInput} />
+                  {vendorBgUploading && <p className={styles.uploadingText}>Uploading…</p>}
+                </div>
+                <input type="hidden" name="vendorFormBackgroundUrl" value={vendorBgUrl} />
+              </div>
+
+              <div style={{ display: 'flex', gap: '1rem' }}>
+                <div className={styles.inputGroup}>
+                  <label>Accent Color</label>
+                  <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                    <input type="color" value={vendorAccentColor} onChange={e => setVendorAccentColor(e.target.value)} style={{ width: 36, height: 30, padding: 0, border: '1px solid #d1d5db', borderRadius: '4px', cursor: 'pointer' }} />
+                    <input type="text" name="vendorFormAccentColor" value={vendorAccentColor} onChange={e => setVendorAccentColor(e.target.value)} style={{ flex: 1 }} />
+                  </div>
+                </div>
+                <div className={styles.inputGroup}>
+                  <label>Heading Color</label>
+                  <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                    <input type="color" value={vendorHeadingColor} onChange={e => setVendorHeadingColor(e.target.value)} style={{ width: 36, height: 30, padding: 0, border: '1px solid #d1d5db', borderRadius: '4px', cursor: 'pointer' }} />
+                    <input type="text" name="vendorFormHeadingColor" value={vendorHeadingColor} onChange={e => setVendorHeadingColor(e.target.value)} style={{ flex: 1 }} />
+                  </div>
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: '1rem' }}>
+                <div className={styles.inputGroup}>
+                  <label>Body Text Color</label>
+                  <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                    <input type="color" value={vendorBodyColor} onChange={e => setVendorBodyColor(e.target.value)} style={{ width: 36, height: 30, padding: 0, border: '1px solid #d1d5db', borderRadius: '4px', cursor: 'pointer' }} />
+                    <input type="text" name="vendorFormBodyColor" value={vendorBodyColor} onChange={e => setVendorBodyColor(e.target.value)} style={{ flex: 1 }} />
+                  </div>
+                </div>
+                <div className={styles.inputGroup}>
+                  <label>Card Background</label>
+                  <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                    <input type="color" value={vendorCardBg.startsWith('#') ? vendorCardBg : '#ffffff'} onChange={e => setVendorCardBg(e.target.value)}
+                      style={{ width: 36, height: 30, padding: 0, border: '1px solid #d1d5db', borderRadius: '4px', cursor: 'pointer' }} />
+                    <input type="text" id="vendorFormCardBg" name="vendorFormCardBg" value={vendorCardBg} onChange={e => setVendorCardBg(e.target.value)} style={{ flex: 1 }} />
+                  </div>
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: '1rem' }}>
+                <div className={styles.inputGroup} style={{ flex: 2 }}>
+                  <label htmlFor="vendorFormHeadingFont">Heading Font</label>
+                  <select id="vendorFormHeadingFont" name="vendorFormHeadingFont" value={vendorHeadingFont} onChange={e => setVendorHeadingFont(e.target.value)}>
+                    <option value="Playfair Display">Playfair Display</option>
+                    <option value="Cormorant Garamond">Cormorant Garamond</option>
+                    <option value="Great Vibes">Great Vibes</option>
+                    <option value="Dancing Script">Dancing Script</option>
+                    <option value="Lora">Lora</option>
+                    <option value="Merriweather">Merriweather</option>
+                    <option value="Libre Baskerville">Libre Baskerville</option>
+                    <option value="Inter">Inter</option>
+                    <option value="Montserrat">Montserrat</option>
+                    <option value="Raleway">Raleway</option>
+                    <option value="Lato">Lato</option>
+                    <option value="Josefin Sans">Josefin Sans</option>
+                    <option value="Georgia">Georgia</option>
+                    <option value="system-ui">System Default</option>
+                  </select>
+                </div>
+                <div className={styles.inputGroup} style={{ flex: 1 }}>
+                  <label htmlFor="vendorFormHeadingSize">Size (rem)</label>
+                  <input type="number" id="vendorFormHeadingSize" name="vendorFormHeadingSize" value={vendorHeadingSize} onChange={e => setVendorHeadingSize(e.target.value)} min="1" max="4" step="0.125" />
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: '1rem' }}>
+                <div className={styles.inputGroup} style={{ flex: 2 }}>
+                  <label htmlFor="vendorFormBodyFont">Body Font</label>
+                  <select id="vendorFormBodyFont" name="vendorFormBodyFont" value={vendorBodyFont} onChange={e => setVendorBodyFont(e.target.value)}>
+                    <option value="Inter">Inter</option>
+                    <option value="Cormorant Garamond">Cormorant Garamond</option>
+                    <option value="Lora">Lora</option>
+                    <option value="Montserrat">Montserrat</option>
+                    <option value="Raleway">Raleway</option>
+                    <option value="Lato">Lato</option>
+                    <option value="Josefin Sans">Josefin Sans</option>
+                    <option value="Merriweather">Merriweather</option>
+                    <option value="Libre Baskerville">Libre Baskerville</option>
+                    <option value="Playfair Display">Playfair Display</option>
+                    <option value="system-ui">System Default</option>
+                  </select>
+                </div>
+                <div className={styles.inputGroup} style={{ flex: 1 }}>
+                  <label htmlFor="vendorFormBodySize">Size (rem)</label>
+                  <input type="number" id="vendorFormBodySize" name="vendorFormBodySize" value={vendorBodySize} onChange={e => setVendorBodySize(e.target.value)} min="0.75" max="2" step="0.0625" />
+                </div>
+              </div>
+              <div className={styles.inputGroup}>
+                <label htmlFor="vendorFormCardRadius">Card Corner Radius (px)</label>
+                <input type="number" id="vendorFormCardRadius" name="vendorFormCardRadius" value={vendorCardRadius} onChange={e => setVendorCardRadius(e.target.value)} min="0" max="40" placeholder="16" />
+              </div>
+            </div>
+
+            {/* Section 3: Field Visibility */}
+            <div className={styles.sectionGroup}>
+              <h2 className={styles.sectionTitle}>Default Form Fields</h2>
+              <p className={styles.sectionHint}>Toggle which fields vendors see. You can override per-vendor in the vendor manager.</p>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem 1.5rem', marginTop: '0.75rem' }}>
+                {[
+                  { name: 'showStaffAttending', label: 'Staff Attending', default: initialData.vendorForm.showStaffAttending },
+                  { name: 'showMealsNeeded', label: 'Meals Needed', default: initialData.vendorForm.showMealsNeeded },
+                  { name: 'showDietaryRestrictions', label: 'Dietary Restrictions', default: initialData.vendorForm.showDietaryRestrictions },
+                  { name: 'showArrivalTime', label: 'Arrival Time', default: initialData.vendorForm.showArrivalTime },
+                  { name: 'showPhone', label: 'Phone Number', default: initialData.vendorForm.showPhone },
+                  { name: 'showEmail', label: 'Email Address', default: initialData.vendorForm.showEmail },
+                ].map(field => (
+                  <label key={field.name} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', padding: '0.5rem 0.75rem', background: '#f9fafb', borderRadius: '6px', border: '1px solid #e5e7eb', fontSize: '0.875rem', fontWeight: 500, color: '#374151' }}>
+                    <input type="checkbox" name={field.name} defaultChecked={field.default} style={{ accentColor: 'var(--color-accent)', width: '1.1rem', height: '1.1rem' }} />
+                    <span>{field.label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {/* Section 4: Live Preview */}
+            <div className={styles.sectionGroup}>
+              <h2 className={styles.sectionTitle}>Live Preview</h2>
+              <p className={styles.sectionHint}>This is how the vendor RSVP page will look with your current settings.</p>
+              <div style={{
+                position: 'relative', borderRadius: '12px', overflow: 'hidden',
+                minHeight: '380px', border: '1px solid #e5e7eb',
+              }}>
+                {/* Background */}
+                {vendorBgPreview ? (
+                  <div style={{
+                    position: 'absolute', inset: 0,
+                    backgroundImage: `url(${vendorBgPreview})`,
+                    backgroundSize: 'cover', backgroundPosition: 'center',
+                  }} />
+                ) : (
+                  <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(135deg, #f5f0eb, #e8e0d0)' }} />
+                )}
+                {/* Card */}
+                <div style={{
+                  position: 'relative', zIndex: 1, display: 'flex',
+                  alignItems: 'center', justifyContent: 'center', minHeight: '380px', padding: '2rem',
+                }}>
+                  <div style={{
+                    background: vendorCardBg,
+                    borderRadius: `${vendorCardRadius}px`,
+                    padding: '2rem 1.75rem', maxWidth: '380px', width: '100%', textAlign: 'center',
+                    boxShadow: '0 8px 32px rgba(0,0,0,0.1)',
+                  }}>
+                    {/* Role badge */}
+                    <div style={{
+                      display: 'inline-block', padding: '0.2rem 0.6rem', fontSize: '0.65rem',
+                      fontWeight: 600, color: vendorAccentColor, background: `${vendorAccentColor}18`,
+                      borderRadius: '20px', marginBottom: '0.6rem', textTransform: 'uppercase', letterSpacing: '0.06em',
+                    }}>Photographer</div>
+                    {/* Heading */}
+                    <h3 style={{
+                      fontFamily: `'${vendorHeadingFont}', serif`,
+                      color: vendorHeadingColor,
+                      fontSize: `${vendorHeadingSize}rem`,
+                      fontWeight: 700,
+                      marginBottom: '0.35rem',
+                      lineHeight: 1.2,
+                    }}>{vendorHeading}</h3>
+                    {/* Subtitle */}
+                    <p style={{
+                      fontFamily: `'${vendorBodyFont}', sans-serif`,
+                      color: vendorBodyColor,
+                      fontSize: `${vendorBodySize}rem`,
+                      marginBottom: '0.5rem',
+                      lineHeight: 1.5,
+                    }}>{vendorSubheading}</p>
+                    {/* Company name */}
+                    <p style={{
+                      fontFamily: `'${vendorHeadingFont}', serif`,
+                      color: vendorHeadingColor,
+                      fontSize: '1.05rem', fontWeight: 600, marginBottom: '1rem',
+                    }}>Sample Studios</p>
+                    {/* Mock input fields */}
+                    <div style={{
+                      height: '32px', background: '#f4f4f4', borderRadius: '6px', marginBottom: '0.6rem',
+                      border: '1.5px solid #e0d8cc',
+                    }} />
+                    <div style={{
+                      height: '32px', background: '#f4f4f4', borderRadius: '6px', marginBottom: '0.6rem',
+                      border: '1.5px solid #e0d8cc',
+                    }} />
+                    <div style={{
+                      height: '56px', background: '#f4f4f4', borderRadius: '6px', marginBottom: '1rem',
+                      border: '1.5px solid #e0d8cc',
+                    }} />
+                    {/* Submit button */}
+                    <div style={{
+                      padding: '0.6rem 1.5rem', background: vendorAccentColor, color: '#fff',
+                      borderRadius: '8px', fontSize: `${vendorBodySize}rem`, fontWeight: 600,
+                      fontFamily: `'${vendorBodyFont}', sans-serif`,
+                      display: 'inline-block', letterSpacing: '0.02em',
+                    }}>{vendorSubmitLabel}</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <SaveBar state={vendorState} showSuccess={vendorSuccess} isPending={vendorPending} label="Save Vendor Form Settings" />
           </form>
         )}
       </div>

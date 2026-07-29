@@ -29,6 +29,7 @@ export default function AdminSidebar({
   const navItems = [
     { href: '/admin', label: 'Dashboard', icon: '📊' },
     { href: '/admin/guests', label: 'Guests', icon: '👥' },
+    { href: '/admin/vendors', label: 'Vendors', icon: '🏢' },
     { href: '/admin/settings', label: 'Settings', icon: '⚙️' },
   ];
 

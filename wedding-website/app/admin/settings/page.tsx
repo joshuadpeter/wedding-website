@@ -166,6 +166,30 @@ export default async function SettingsPage() {
             // v2 Layer arrays
             inviteP1Layers: inviteTemplate.p1Layers,
             inviteP2Layers: inviteTemplate.p2Layers,
+            // Phase 7: Vendor Form Settings
+            vendorForm: parseSection('vendor_form', {
+              backgroundUrl: '',
+              cardBg: '#ffffff',
+              cardRadius: '16',
+              accentColor: '#d4af37',
+              headingFont: 'Playfair Display',
+              headingSize: '1.75',
+              bodyFont: 'Inter',
+              bodySize: '0.9375',
+              headingColor: '#1a1a2e',
+              bodyColor: '#333',
+              heading: 'Vendor Information',
+              subheading: 'Please confirm your team details for the event.',
+              submitLabel: 'Submit Details',
+              thankYouTitle: 'Thank You!',
+              thankYouBody: "We've received your details. See you at the event!",
+              showStaffAttending: true,
+              showMealsNeeded: true,
+              showDietaryRestrictions: true,
+              showArrivalTime: true,
+              showPhone: false,
+              showEmail: false,
+            }),
           }} 
         />
       </div>

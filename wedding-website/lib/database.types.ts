@@ -193,6 +193,62 @@ export interface Database {
           created_at?: string
         }
       }
+      vendors: {
+        Row: {
+          id: string
+          invite_token: string
+          company_name: string
+          contact_name: string
+          role: string
+          email: string | null
+          phone: string | null
+          staff_attending: number
+          meals_needed: number
+          dietary_restrictions: string | null
+          arrival_time: string | null
+          notes: string | null
+          field_overrides: Record<string, boolean> | null
+          rsvp_responded: boolean
+          rsvp_responded_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          invite_token: string
+          company_name: string
+          contact_name: string
+          role: string
+          email?: string | null
+          phone?: string | null
+          staff_attending?: number
+          meals_needed?: number
+          dietary_restrictions?: string | null
+          arrival_time?: string | null
+          notes?: string | null
+          field_overrides?: Record<string, boolean> | null
+          rsvp_responded?: boolean
+          rsvp_responded_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          invite_token?: string
+          company_name?: string
+          contact_name?: string
+          role?: string
+          email?: string | null
+          phone?: string | null
+          staff_attending?: number
+          meals_needed?: number
+          dietary_restrictions?: string | null
+          arrival_time?: string | null
+          notes?: string | null
+          field_overrides?: Record<string, boolean> | null
+          rsvp_responded?: boolean
+          rsvp_responded_at?: string | null
+          created_at?: string
+        }
+      }
     }
     Views: {
       [_ in never]: never

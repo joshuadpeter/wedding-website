@@ -297,29 +297,70 @@ Each layer is an **expandable row** in a list:
 ###### [MODIFY] `app/admin/settings/page.tsx`
 - Parse layer arrays from `wedding_info` and pass to the form
 
-#### 🟡 Outstanding from v1
-- [ ] **Cross-Browser** — Verify on Safari, Firefox.
-- [ ] **Lighthouse Audit #2** — Final performance and accessibility audit.
+#### 6G. Countdown Timer & Celebration Effects ✅
+
+**Problem:** The countdown timer showed different times on localhost vs Vercel due to timezone parsing. Additionally, there was no celebration when the countdown reached zero.
+
+**Solution:**
+1. Pin the wedding date calculation to explicit EDT offset (`-04:00`) to ensure consistency.
+2. Add firework ember celebration animation triggered when `time.complete` is true.
+3. Add divider style options to the invite editor.
+4. Update the app icon with a white rounded background.
+
+##### [MODIFY] `app/LandingClient.tsx`
+- Fix `WEDDING_DATE` parsing to use explicit `T00:00:00-04:00` offset
+- Add firework ember state generation (3 burst centers, ~95 glowing sparks)
+- Compute burst trajectories from angle/distance on render
+- Use `useEffect` mount-only randomization to avoid hydration mismatch
+
+##### [MODIFY] `app/page.module.css`
+- Add `.fireworkContainer` and `.ember` styles with `box-shadow` glow effect
+- Add `@keyframes emberBurst` — two-phase animation: fast burst (0–15%) then slow drift (15–100%)
+- Add `.countdownComplete` with `celebratePulse` animation
+
+##### [MODIFY] `app/admin/settings/InviteEditor.tsx`
+- Add divider style selector (solid, dashed, dotted, double, ornamental SVGs)
+
+##### [MODIFY] `app/icon.png`
+- Added white background with rounded edges via Pillow script
 
 ---
 
-### Phase 7 — Vendor Management (NEW)
+### Phase 7 — Vendor Management ✅
 
 > Dedicated portal for tracking vendors, their staff headcounts (for vendor meals), and day-of logistics, kept entirely separate from the guest list.
 
-#### 1. Admin: Vendor Portal (`/admin/vendors`)
-- A dedicated dashboard separate from Guest Management.
-- **Vendor List:** Add, edit, and categorize vendors by role (e.g., Photography, Catering, Coordinator).
-- **Meal Counter:** A summary stats bar showing the total number of "Vendor Meals" needed (kept separate from guest meal totals).
-- **Logistics Overview:** A printable run-sheet view showing all vendor arrival times, contact numbers, and meal requirements to hand to the day-of coordinator.
+#### 1. Admin: Vendor Portal (`/admin/vendors`) ✅
+- Vendor CRUD with 11 role categories.
+- Stats bar with total vendors, staff on-site, vendor meals, response rate.
+- Per-vendor field visibility toggles.
+- Vendor RSVP link generation with copy-to-clipboard.
+- Expandable row details with inline edit/delete.
+- Run-sheet PDF generation (client-side via `pdf-lib` + `@pdf-lib/fontkit`):
+  - Calligraphy letterhead (Great Vibes) with dynamic couple names and date from settings.
+  - Summary cards, meals callout, vendor cards grouped by role.
+  - Page numbers and footers, WinAnsi-safe encoding.
 
-#### 2. Vendor: RSVP Flow
-- Vendors receive a unique link (e.g., `/vendor-rsvp/TOKEN`).
-- They land on a vendor-specific form (bypassing the standard guest landing page) where they confirm:
-  1. Total number of staff needing meals.
-  2. Any dietary restrictions for their team.
-  3. Confirmed arrival / load-in time.
-- This feeds directly back into the Admin Vendor Portal in real-time.
+#### 2. Vendor: RSVP Flow ✅
+- `/vendor-rsvp/[token]` — vendor-specific centered form.
+- Fields: staff count, meals needed, dietary restrictions, arrival time, notes.
+- Thank you page with "Update My Details" button.
+
+#### 3. Vendor Form Settings (Admin Settings) ✅
+- Customisable design: background image, card background (color picker), card radius, accent color.
+- Typography: heading/body font (14 Google Fonts), heading/body font sizes, heading/body colors.
+- Content: heading, subheading, submit label, thank you title/body.
+- Default field visibility toggles.
+- Live preview panel — all changes render in real time before saving.
+
+#### Key Files
+- `app/admin/vendors/page.tsx` — Server component, fetches vendors + couple names/date
+- `app/admin/vendors/VendorManager.tsx` — Client component, full CRUD + PDF generation
+- `app/admin/vendors/actions.ts` — Server actions for add/update/delete
+- `app/vendor-rsvp/[token]/page.tsx` — Server component, key mapping from DB to client
+- `app/vendor-rsvp/[token]/VendorRSVPClient.tsx` — Client form with CSS variable theming
+- `app/vendor-rsvp/[token]/vendor-rsvp.module.css` — Vendor form styles + Google Fonts import
+- `app/admin/settings/SettingsForm.tsx` — Vendor tab with all design/content/field controls + live preview
 
 ---
 
@@ -340,6 +381,15 @@ Each layer is an **expandable row** in a list:
 - A new public, mobile-first route (e.g., `/seating` or `/find-seat`).
 - Admins can print a single **"Global Venue QR Code"** for a sign at the venue entrance.
 - Guests scan this code to open a searchable directory, type their name, and instantly reveal their table assignment.
+
+---
+
+### Phase 9 — Final Polish (Pre-Launch)
+
+> Last pass before the wedding — cross-browser QA and performance audit.
+
+- [ ] **Cross-Browser** — Verify on Safari, Firefox.
+- [ ] **Lighthouse Audit #2** — Final performance and accessibility audit before launch.
 
 ---
 
@@ -375,7 +425,8 @@ Each layer is an **expandable row** in a list:
 | Phase | Status | Milestone |
 |:------|:-------|:----------|
 | **Phase 1-5** | ✅ Done | Core site, RSVP, Admin, Settings, Security, Performance ([archive](file:///Users/quicksilver/Documents/Dev/AntiGravity/WeddingWebsite/plans/phases_1_to_5_archive.md)) |
-| **Phase 6** | 🔄 Current | **Settings dropdown + Invite Editor v2 (dynamic text layers)** |
-| **Phase 7** | 🔲 Planned | **Vendor Management & Vendor Meals** |
-| **Phase 8** | 🔲 Planned | **Seating Chart Management & Venue Entry QR Search** |
+| **Phase 6** | ✅ Done | **Settings dropdown + Invite Editor v2 (dynamic text layers)** |
+| **Phase 7** | ✅ Done | **Vendor Management, RSVP Flow, Form Settings, PDF Run-Sheet** |
+| **Phase 8** | 🔲 Next | **Seating Chart Management & Venue Entry QR Search** |
+| **Phase 9** | 🔲 Planned | **Final Polish — Cross-Browser QA & Lighthouse Audit** |
 | **🎯 Wedding** | **October 10, 2026** | **🎉** |

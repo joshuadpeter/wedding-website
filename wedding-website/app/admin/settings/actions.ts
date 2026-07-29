@@ -196,3 +196,42 @@ export async function saveInviteTemplateSettings(prevState: SettingsActionState,
   ]);
 }
 
+/* ━━ Vendor Form Settings ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+export async function saveVendorFormSettings(prevState: SettingsActionState, formData: FormData): Promise<SettingsActionState> {
+  const now = new Date().toISOString();
+
+  return upsertSections([
+    {
+      section: 'vendor_form',
+      title: 'Vendor Form Settings',
+      content: JSON.stringify({
+        // Design
+        backgroundUrl: (formData.get('vendorFormBackgroundUrl') as string) || '',
+        cardBg: (formData.get('vendorFormCardBg') as string) || '#ffffff',
+        cardRadius: (formData.get('vendorFormCardRadius') as string) || '16',
+        accentColor: (formData.get('vendorFormAccentColor') as string) || '#d4af37',
+        // Typography
+        headingFont: (formData.get('vendorFormHeadingFont') as string) || 'Playfair Display',
+        headingSize: (formData.get('vendorFormHeadingSize') as string) || '1.75',
+        bodyFont: (formData.get('vendorFormBodyFont') as string) || 'Inter',
+        bodySize: (formData.get('vendorFormBodySize') as string) || '0.9375',
+        headingColor: (formData.get('vendorFormHeadingColor') as string) || '#1a1a2e',
+        bodyColor: (formData.get('vendorFormBodyColor') as string) || '#333',
+        // Content
+        heading: (formData.get('vendorFormHeading') as string) || 'Vendor Information',
+        subheading: (formData.get('vendorFormSubheading') as string) || 'Please confirm your team details for the event.',
+        submitLabel: (formData.get('vendorFormSubmitLabel') as string) || 'Submit Details',
+        thankYouTitle: (formData.get('vendorFormThankYouTitle') as string) || 'Thank You!',
+        thankYouBody: (formData.get('vendorFormThankYouBody') as string) || "We've received your details. See you at the event!",
+        // Field visibility
+        showStaffAttending: formData.get('showStaffAttending') === 'on',
+        showMealsNeeded: formData.get('showMealsNeeded') === 'on',
+        showDietaryRestrictions: formData.get('showDietaryRestrictions') === 'on',
+        showArrivalTime: formData.get('showArrivalTime') === 'on',
+        showPhone: formData.get('showPhone') === 'on',
+        showEmail: formData.get('showEmail') === 'on',
+      }),
+      updated_at: now,
+    },
+  ]);
+}
