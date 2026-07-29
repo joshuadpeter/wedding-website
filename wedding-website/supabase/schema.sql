@@ -188,3 +188,37 @@ ALTER TABLE public.guests ADD COLUMN IF NOT EXISTS printed_invite BOOLEAN DEFAUL
 -- ==========================================
 -- Free-form tag for organizing guests (e.g. "Bride Party", "Family", "Friend").
 ALTER TABLE public.guests ADD COLUMN IF NOT EXISTS tag TEXT DEFAULT NULL;
+
+-- ==========================================
+-- 10. Vendors Table (Phase 7)
+-- ==========================================
+-- Separate from guests — tracks vendors, their staff headcounts, and day-of logistics.
+-- Each vendor gets a unique invite_token for their RSVP form (/vendor-rsvp/[token]).
+
+CREATE TABLE public.vendors (
+    id                   UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    invite_token         VARCHAR(64) UNIQUE NOT NULL,
+    company_name         VARCHAR NOT NULL,
+    contact_name         VARCHAR NOT NULL,
+    role                 VARCHAR NOT NULL,
+    email                VARCHAR,
+    phone                VARCHAR,
+    staff_attending      INT NOT NULL DEFAULT 0,
+    meals_needed         INT NOT NULL DEFAULT 0,
+    dietary_restrictions TEXT,
+    arrival_time         VARCHAR,
+    notes                TEXT,
+    field_overrides      JSONB DEFAULT NULL,
+    rsvp_responded       BOOLEAN DEFAULT FALSE,
+    rsvp_responded_at    TIMESTAMP WITH TIME ZONE,
+    created_at           TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+ALTER TABLE public.vendors ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Authenticated users have full access to vendors"
+ON public.vendors FOR ALL
+TO authenticated
+USING (true);
+
+GRANT ALL ON public.vendors TO authenticated, service_role;

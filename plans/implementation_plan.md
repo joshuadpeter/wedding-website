@@ -79,20 +79,25 @@ graph TB
 | `is_active` | BOOLEAN | Can deactivate shared/compromised tokens |
 | `created_at` | TIMESTAMP | Record creation time |
 
-### `vendors` Table (Planned — Phase 7)
+### `vendors` Table (Phase 7 — ✅ Implemented)
 | Column | Type | Description |
 |:-------|:-----|:------------|
 | `id` | UUID (PK) | Auto-generated primary key |
-| `invite_token` | VARCHAR(64) UNIQUE | Unique token for vendor forms |
+| `invite_token` | VARCHAR(64) UNIQUE | Unique token for vendor RSVP forms |
 | `company_name` | VARCHAR | e.g., "Capture Photography" |
 | `contact_name` | VARCHAR | Point of contact |
-| `role` | VARCHAR | Photographer, Band, Caterer, etc. |
-| `email` | VARCHAR | Vendor email |
-| `phone` | VARCHAR | Vendor phone |
-| `staff_count` | INT | Number of vendor meals required |
+| `role` | VARCHAR | Photographer, Band/DJ, Caterer, etc. |
+| `email` | VARCHAR | Vendor email (nullable) |
+| `phone` | VARCHAR | Vendor phone (nullable) |
+| `staff_attending` | INT | Number of vendor staff on-site |
+| `meals_needed` | INT | Number of vendor meals required |
 | `dietary_restrictions`| TEXT | Dietary needs for vendor staff |
 | `arrival_time` | VARCHAR | Expected load-in/arrival time |
-| `notes` | TEXT | Admin notes |
+| `notes` | TEXT | Admin/vendor notes |
+| `field_overrides` | JSONB | Per-vendor field visibility overrides |
+| `rsvp_responded` | BOOLEAN | Whether vendor has submitted the form |
+| `rsvp_responded_at` | TIMESTAMP | When they responded |
+| `created_at` | TIMESTAMP | Record creation time |
 
 ### `admin_users` Table
 | Column | Type | Description |
