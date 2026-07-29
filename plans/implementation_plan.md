@@ -456,6 +456,97 @@ Each layer is an **expandable row** in a list:
 
 ---
 
+### Phase T — Automated Testing Suite 🔄 (in progress)
+
+> **Cross-cutting / ongoing.** A layered suite so setup correctness, features, and the
+> security work can be verified repeatably — locally, in CI, and against a live deploy.
+> Organized into the two tiers the site is actually operated in: **(1) Bootstrap** —
+> "is a fresh deployment correctly stood up?" (wraps the `seed.sql` / `verify.sql`
+> scripts) — and **(2) Live / Feature** — "does the running site behave correctly?".
+>
+> **Status:** Vitest set up; **Tier 2a unit (35 tests) green**; **Tier 2b security
+> verified green against the live server** (401s, headers, anon-can't-read-vendors);
+> Tier 1 bootstrap harness in place (seed-JSON runs everywhere, schema-health gated on
+> a test DB); **CI** (`.github/workflows/test.yml`) runs lint + tests + build. Pure
+> logic was extracted to `lib/timezones.ts` and `lib/guest-name.ts` for testability.
+> **Remaining:** Playwright E2E (2c) + post-deploy smoke (2d), and the two token-based
+> RSVP security cases (need a seeded token). How-to: `wedding-website/tests/README.md`.
+>
+> 💡 **Gotcha discovered while building this:** the app-URL env var is `TEST_BASE_URL`,
+> not `BASE_URL` — Vite reserves `BASE_URL` and rewrites `process.env.BASE_URL` to `"/"`,
+> so a var named `BASE_URL` silently never reaches a test. And env-gate at **runtime**
+> (`ctx.skip()`), not `describe.skipIf` (evaluated too early to see per-run env).
+>
+> 💡 **Concept — the test pyramid:** many fast **unit** tests over pure logic, fewer
+> **integration** tests over the DB/setup scripts, and a small number of slow **E2E**
+> browser tests over full user journeys. Push assertions as far down the pyramid as
+> possible; reserve E2E for things only a real browser can prove.
+
+#### Tooling
+- **Vitest** — unit/integration runner (TS-native, fast).
+- **Playwright** — end-to-end browser tests (RSVP flows, admin login) + header/status assertions.
+- **Node harness** — runs the SQL scripts (`verify.sql`, `seed.sql`) via the service-role key and asserts the results.
+- **GitHub Actions** — unit + bootstrap + security on every push; E2E against a preview deploy.
+- `package.json` scripts: `test`, `test:unit`, `test:bootstrap`, `test:security`, `test:e2e`.
+- Use a **dedicated test Supabase project** (never the live wedding DB) for anything that writes data; seed it fresh per run.
+
+#### Tier 1 — Bootstrap / Setup tests ("is the site correctly provisioned?")
+Turns the existing SQL scripts into automated assertions.
+- **Schema health** — run `supabase/verify.sql` via the harness; **fail the suite on any non-PASS** row. (The automated form of the manual check.)
+- **Seed integrity** — run `supabase/seed.sql` against a fresh test DB; assert every expected `wedding_info` section exists and each JSON blob parses.
+- **Idempotency** — run the `schema.sql` index block + `seed.sql` **twice**; assert no errors and no duplicate rows (proves `IF NOT EXISTS` / `ON CONFLICT DO NOTHING`).
+- **Env presence** — assert the four required env vars are set and `SUPABASE_SERVICE_ROLE_KEY` is not a `NEXT_PUBLIC_*` var.
+- **Storage** — assert the `wedding-photos` bucket exists and is public.
+
+#### Tier 2 — Live / Feature / Post-deploy tests ("does the running site work?")
+
+**2a. Unit (pure logic, no DB):**
+- `zonedWallClockToUtc` — known date/zone → known UTC instant, including a DST case.
+- `buildGuestNameString` — solo / 2 / 3 / 5+ / mixed named+unnamed permutations.
+- `lib/safe-url` — `https:` passes; `javascript:` / `http:` / malformed rejected; map-embed host allowlist.
+- `lib/wedding-info` `parseJsonSection` — valid JSON merges over defaults; invalid/empty falls back.
+- `lib/rate-limit` — Nth request in a window is limited; window resets.
+- `lib/settings-defaults` — keys match what consumers destructure.
+
+**2b. Security (regression guard for the Phase 7.5 hardening):**
+- Anonymous `GET /api/vendor-runsheet` and `/api/invite/test` → **401**.
+- Anonymous REST read of `vendors` (anon key) → **0 rows**.
+- RSVP submit with a foreign `member.id` → rejected (**IDOR** guard).
+- RSVP submit exceeding `party_size` → capped.
+- Response headers include CSP, `X-Frame-Options`, HSTS, etc.
+
+**2c. Feature E2E (Playwright, against a seeded test deploy):**
+- Guest RSVP: `/rsvp/<token>` → accept, set party members, submit → confirmation shows; admin reflects it.
+- Deadline: expired token can decline but not accept.
+- Vendor RSVP: `/vendor-rsvp/<token>` → submit staff/meals → admin + run-sheet reflect it.
+- Admin: login, guest add/edit/delete, CSV import/export round-trip, settings save→reload persists.
+- Invite image routes return valid images for a real token.
+
+**2d. Post-deploy smoke (against the production/preview URL):**
+- `/`, `/login`, and a sample `/rsvp/<token>` return 200 and render key content.
+- Security headers present on the live origin.
+- *(Optional)* Lighthouse CI budget — ties into Phase 9.
+
+#### Suggested layout
+```
+wedding-website/
+├─ tests/
+│  ├─ unit/        # Vitest — lib/ helpers
+│  ├─ bootstrap/   # harness: runs verify.sql / seed.sql + asserts
+│  ├─ security/    # anon / IDOR / headers assertions
+│  └─ e2e/         # Playwright specs
+├─ vitest.config.ts
+└─ playwright.config.ts
+```
+
+#### Definition of done
+- `npm test` runs unit + bootstrap + security green against a test DB.
+- Playwright E2E green against a seeded preview deploy.
+- CI runs the suite on every PR; E2E on preview deploys.
+- Coverage focus is the costly-to-regress paths: auth/IDOR/`party_size`, the timezone math, and the setup scripts.
+
+---
+
 ### Phase 9 — Final Polish (Pre-Launch)
 
 > Last pass before the wedding — cross-browser QA and performance audit.
@@ -501,5 +592,6 @@ Each layer is an **expandable row** in a list:
 | **Phase 7** | ✅ Done | **Vendor Management, RSVP Flow, Form Settings, PDF Run-Sheet** |
 | **Phase 7.5** | ✅ Done | **Security hardening, configurable time zone, quality cleanups, de-brand for resale + docs** |
 | **Phase 8** | 🔲 Next | **Seating Chart Management & Venue Entry QR Search** |
+| **Phase T** | 🔄 In progress | **Automated Testing Suite** — unit (35 ✅) + bootstrap (seed/verify) + security (✅ vs live) + CI done; E2E pending |
 | **Phase 9** | 🔲 Planned | **Final Polish — Cross-Browser QA & Lighthouse Audit** |
 | **🎯 Wedding** | **October 10, 2026** | **🎉** |

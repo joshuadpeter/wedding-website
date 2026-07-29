@@ -248,6 +248,55 @@
 - [ ] Searchable guest directory — type name, reveal table assignment
 - [ ] Privacy-first: only show matching guest's seat (not full list)
 
+## Phase T: Automated Testing Suite 🔄 (in progress)
+
+> Cross-cutting. Two tiers: **Bootstrap** (fresh-deploy correctness — wraps `seed.sql`/`verify.sql`) and **Live/Feature** (running-site behavior). Full spec in `implementation_plan.md` → "Phase T"; how-to in `wedding-website/tests/README.md`.
+
+### Tooling & CI
+- [x] Add **Vitest** (unit/integration) + config with `@` alias + `pg` for DB tests
+- [ ] Add **Playwright** (E2E) — pending
+- [x] `package.json` scripts: `test`, `test:watch`, `test:unit`, `test:bootstrap`, `test:security`
+- [x] Node harness runs `verify.sql` (via `pg`) and `seed.sql` and asserts results
+- [x] GitHub Actions: lint + `npm test` + build on push/PR (`.github/workflows/test.yml`)
+- [ ] Provision a dedicated **test** Supabase project (never the live DB) for write/DB tests
+- [x] _Refactor for testability:_ extracted `zonedWallClockToUtc` → `lib/timezones.ts` and `buildGuestNameString` → `lib/guest-name.ts` (pure, re-exported)
+
+### Tier 1 — Bootstrap / Setup
+- [x] Schema health: `tests/bootstrap/schema-health` runs `supabase/verify.sql`, asserts all 13 PASS (gated on `TEST_DATABASE_URL`)
+- [x] Seed integrity: `tests/bootstrap/seed-json` asserts every `seed.sql` JSON blob parses + ON CONFLICT present (DB-free)
+- [ ] Idempotency: run index block + `seed.sql` twice; assert no errors / no duplicates
+- [ ] Env presence: 4 required vars set; service-role key not `NEXT_PUBLIC_*`
+- [ ] Storage: `wedding-photos` bucket exists + public _(covered by verify.sql check #13)_
+
+### Tier 2a — Unit (pure logic) ✅ (35 tests green)
+- [x] `zonedWallClockToUtc` (incl. a DST case)
+- [x] `buildGuestNameString` (solo / 2 / 3 / 5+ / mixed / blank)
+- [x] `lib/safe-url` (https pass; javascript/http/malformed reject; map host allowlist)
+- [x] `parseJsonSection` (merge over defaults; fallback on invalid; no mutation)
+- [x] `lib/rate-limit` (limit after N; distinct keys; clientIp parsing)
+- [x] `lib/settings-defaults` (keys match consumers)
+
+### Tier 2b — Security (Phase 7.5 regression guard) — ✅ verified green vs live server
+- [x] Anon `GET /api/vendor-runsheet` + `/api/invite/test` → 401 (gated on `TEST_BASE_URL`)
+- [x] Anon REST read of `vendors` → 0 rows / permission denied
+- [x] Security headers present (CSP, X-Frame-Options, HSTS, nosniff, Referrer-Policy)
+- [ ] RSVP with foreign `member.id` → rejected (IDOR) — _needs a seeded token; add with E2E_
+- [ ] RSVP exceeding `party_size` → capped — _needs a seeded token; add with E2E_
+
+### Tier 2c — Feature E2E (Playwright) 🔲
+- [ ] Guest RSVP accept + party members → confirmation + admin reflects
+- [ ] Expired token can decline but not accept
+- [ ] Vendor RSVP submit → admin + run-sheet reflect
+- [ ] Admin: login, guest CRUD, CSV import/export round-trip, settings persist
+- [ ] Invite image routes return valid images
+
+### Tier 2d — Post-deploy smoke 🔲
+- [ ] `/`, `/login`, sample `/rsvp/<token>` return 200 + render
+- [ ] Security headers present on live origin
+- [ ] (Optional) Lighthouse CI budget → ties into Phase 9
+
+> 💡 **Learning note — the `BASE_URL` trap:** the app-URL env var is `TEST_BASE_URL`, not `BASE_URL`. Vite reserves `BASE_URL` (`import.meta.env.BASE_URL`) and statically rewrites `process.env.BASE_URL` to `"/"`, so a var named `BASE_URL` silently never reaches a Vitest test. Also: env-gate at **runtime** (`ctx.skip()`), not `describe.skipIf` — skipIf is evaluated at collection time, before per-run env is applied.
+
 ## Phase 9: Final Polish (Pre-Launch) 🔲
 - [ ] **Cross-Browser** — Verify on Safari, Firefox
 - [ ] **Lighthouse Audit #2** — Final performance & accessibility audit before launch
