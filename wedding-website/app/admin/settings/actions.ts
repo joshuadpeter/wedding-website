@@ -2,6 +2,8 @@
 
 import { requireAuth } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
+import { DEFAULT_TIMEZONE, isValidTimezone } from '@/lib/timezones';
+import { RSVP_CONTENT_DEFAULTS as RC } from '@/lib/settings-defaults';
 
 export type SettingsActionState = { success: boolean; timestamp: number; error?: string } | null;
 
@@ -49,6 +51,14 @@ export async function saveHomepageSettings(prevState: SettingsActionState, formD
       section: 'wedding_date',
       title: formData.get('weddingDate') as string,
       content: formData.get('ceremonyTime') as string,
+      updated_at: now,
+    },
+    {
+      section: 'wedding_timezone',
+      title: 'Wedding Time Zone',
+      content: isValidTimezone(formData.get('weddingTimezone') as string)
+        ? (formData.get('weddingTimezone') as string)
+        : DEFAULT_TIMEZONE,
       updated_at: now,
     },
     {
@@ -151,20 +161,20 @@ export async function saveRsvpSettings(prevState: SettingsActionState, formData:
       section: 'rsvp_content',
       title: 'RSVP Page Content',
       content: JSON.stringify({
-        greeting: (formData.get('rsvpGreeting') as string) || 'Hello {name}, please let us know if you can make it!',
-        acceptLabel: (formData.get('rsvpAcceptLabel') as string) || 'Joyfully Accept',
-        declineLabel: (formData.get('rsvpDeclineLabel') as string) || 'Regretfully Decline',
-        messagePlaceholder: (formData.get('rsvpMessagePlaceholder') as string) || 'Leave a note or song request...',
-        thankYouTitle: (formData.get('rsvpThankYouTitle') as string) || 'Thank You, {name}!',
-        thankYouBody: (formData.get('rsvpThankYouBody') as string) || "Your RSVP has been recorded. We can't wait to celebrate with you!",
-        submitLabel: (formData.get('rsvpSubmitLabel') as string) || 'Submit RSVP',
-        declineTitle: (formData.get('rsvpDeclineTitle') as string) || "We'll Miss You, {name}!",
-        declineBody: (formData.get('rsvpDeclineBody') as string) || "Thank you for letting us know. We're sorry you won't be able to make it and hope to celebrate with you another time.",
-        attendingQuestion: (formData.get('rsvpAttendingQuestion') as string) || 'Will you be attending?',
-        partyTitle: (formData.get('rsvpPartyTitle') as string) || 'Who will be joining you?',
-        partyHint: (formData.get('rsvpPartyHint') as string) || 'Please confirm who from your party will be attending.',
-        soloMessage: (formData.get('rsvpSoloMessage') as string) || 'This invitation has been reserved exclusively for you. We look forward to celebrating with you!',
-        backgroundUrl: (formData.get('rsvpBackgroundUrl') as string) || '',
+        greeting: (formData.get('rsvpGreeting') as string) || RC.greeting,
+        acceptLabel: (formData.get('rsvpAcceptLabel') as string) || RC.acceptLabel,
+        declineLabel: (formData.get('rsvpDeclineLabel') as string) || RC.declineLabel,
+        messagePlaceholder: (formData.get('rsvpMessagePlaceholder') as string) || RC.messagePlaceholder,
+        thankYouTitle: (formData.get('rsvpThankYouTitle') as string) || RC.thankYouTitle,
+        thankYouBody: (formData.get('rsvpThankYouBody') as string) || RC.thankYouBody,
+        submitLabel: (formData.get('rsvpSubmitLabel') as string) || RC.submitLabel,
+        declineTitle: (formData.get('rsvpDeclineTitle') as string) || RC.declineTitle,
+        declineBody: (formData.get('rsvpDeclineBody') as string) || RC.declineBody,
+        attendingQuestion: (formData.get('rsvpAttendingQuestion') as string) || RC.attendingQuestion,
+        partyTitle: (formData.get('rsvpPartyTitle') as string) || RC.partyTitle,
+        partyHint: (formData.get('rsvpPartyHint') as string) || RC.partyHint,
+        soloMessage: (formData.get('rsvpSoloMessage') as string) || RC.soloMessage,
+        backgroundUrl: (formData.get('rsvpBackgroundUrl') as string) || RC.backgroundUrl,
       }),
       updated_at: now,
     },

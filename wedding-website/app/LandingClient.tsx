@@ -5,6 +5,7 @@ import Image from "next/image";
 import styles from "./page.module.css";
 import type { WeddingInfoMap } from "./page";
 import Lightbox, { type LightboxPhoto } from "./components/Lightbox";
+import { safeHttpsUrl, safeMapEmbedUrl } from "@/lib/safe-url";
 
 /* ── Intersection Observer Hook ──────────────────────────── */
 function useRevealOnScroll() {
@@ -47,6 +48,34 @@ function parseEventData(content: string | undefined, defaults: { time: string; d
   }
 }
 
+/* ── Time-zone helper ────────────────────────────────────── */
+// Convert a wall-clock time (as it would read on a wall in `timeZone`) to the
+// matching absolute UTC instant. Uses Intl to resolve the zone's offset on that
+// exact date, so DST is handled correctly. Runs identically on server and client
+// (both have Intl), so it introduces no hydration mismatch.
+function zonedWallClockToUtc(
+  year: number, month: number, day: number, hour: number, minute: number, timeZone: string
+): Date {
+  const asUTC = Date.UTC(year, month - 1, day, hour, minute, 0);
+  try {
+    const dtf = new Intl.DateTimeFormat('en-US', {
+      timeZone, hour12: false,
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+    });
+    const parts: Record<string, string> = {};
+    for (const p of dtf.formatToParts(new Date(asUTC))) parts[p.type] = p.value;
+    const h = parts.hour === '24' ? 0 : Number(parts.hour);
+    const tzAsUTC = Date.UTC(
+      Number(parts.year), Number(parts.month) - 1, Number(parts.day),
+      h, Number(parts.minute), Number(parts.second)
+    );
+    return new Date(asUTC - (tzAsUTC - asUTC));
+  } catch {
+    return new Date(asUTC);
+  }
+}
+
 /* ── Countdown Logic ─────────────────────────────────────── */
 function getTimeRemaining(targetDate: Date) {
   const now = new Date();
@@ -79,9 +108,9 @@ export default function LandingClient({
 }) {
   
   // ── Extract dynamic content from wedding_info ────────────
-  const partner1 = infoData.couple?.title || "Joshua";
-  const partner2 = infoData.couple?.content || "Sasha";
-  const weddingDateStr = infoData.wedding_date?.title || "October 10, 2026";
+  const partner1 = infoData.couple?.title || "Partner One";
+  const partner2 = infoData.couple?.content || "Partner Two";
+  const weddingDateStr = infoData.wedding_date?.title || "";
   const ceremonyTimeFromDate = infoData.wedding_date?.content || "4:00 PM";
 
   const storyTitle = infoData.our_story?.title || "Our Story";
@@ -102,8 +131,8 @@ export default function LandingClient({
 
   const venueName = infoData.venue?.title || "Venue Name";
   const venueAddress = infoData.venue?.content || "123 Beautiful Venue Lane\nCity, State 00000";
-  const venueMapUrl = infoData.venue_map_url?.content || '#';
-  const venueMapEmbed = infoData.venue_map_embed?.content || '';
+  const venueMapUrl = safeHttpsUrl(infoData.venue_map_url?.content) || '#';
+  const venueMapEmbed = safeMapEmbedUrl(infoData.venue_map_embed?.content);
   const storyPhotoUrl = infoData.story_photo?.content || '';
 
   // ── Build the timeline from dynamic data ──────────────────
@@ -128,18 +157,21 @@ export default function LandingClient({
     : allTimelineEvents.filter((e: { ceremonyOnly: boolean }) => !e.ceremonyOnly);
 
   // ── Parse a countdown target date ─────────────────────────
-  // Pin to EDT (UTC-4) so the countdown is consistent on Vercel (UTC) and localhost.
+  // Anchor midnight-on-the-wedding-day to the couple's configured time zone, so the
+  // countdown reads identically for every guest regardless of where they (or the
+  // server) are. Falls back to the original site's −04:00 zone when unset.
+  const weddingTimezone = infoData.wedding_timezone?.content || "America/Port_of_Spain";
   const WEDDING_DATE = (() => {
     try {
       const parsed = new Date(weddingDateStr);
       if (!isNaN(parsed.getTime())) {
-        const year = parsed.getUTCFullYear();
-        const month = String(parsed.getUTCMonth() + 1).padStart(2, '0');
-        const day = String(parsed.getUTCDate()).padStart(2, '0');
-        return new Date(`${year}-${month}-${day}T00:00:00-04:00`);
+        return zonedWallClockToUtc(
+          parsed.getUTCFullYear(), parsed.getUTCMonth() + 1, parsed.getUTCDate(),
+          0, 0, weddingTimezone
+        );
       }
     } catch { /* fallback */ }
-    return new Date("2026-10-10T00:00:00-04:00");
+    return zonedWallClockToUtc(2026, 10, 10, 0, 0, weddingTimezone);
   })();
 
   // ── State & hooks ─────────────────────────────────────────
@@ -528,9 +560,9 @@ export default function LandingClient({
                   line.trim() ? <p key={i}>{line}</p> : <br key={i} />
                 )}
               </div>
-              {giftingInfo.paymentLink && (
+              {safeHttpsUrl(giftingInfo.paymentLink) && (
                 <a
-                  href={giftingInfo.paymentLink}
+                  href={safeHttpsUrl(giftingInfo.paymentLink)}
                   className={styles.giftingCardButton}
                   target="_blank"
                   rel="noopener noreferrer"

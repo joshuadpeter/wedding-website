@@ -1,36 +1,48 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Wedding Website
 
-## Getting Started
+A configurable wedding website — public site with a live countdown, guest RSVP with
+QR-code invitations, vendor management, and an admin dashboard. Everything
+guest-facing is driven by settings in the database, so the same codebase runs for any
+couple without code changes.
 
-First, run the development server:
+**Stack:** Next.js 16 (App Router) · Supabase (Postgres + Auth + Storage) · Vercel · vanilla CSS.
+
+## Quick start
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local   # fill in your Supabase keys + site URL
+npm install
+npm run dev                  # http://localhost:3000  (admin at /admin)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+You also need a Supabase project with `supabase/schema.sql` and
+`supabase/storage-setup.sql` applied, plus an admin auth user. Full walkthrough:
+**[documentation/SETUP.md](../documentation/SETUP.md)**.
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+## Documentation
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Full docs live in the [`documentation/`](../documentation/) folder:
 
-## Learn More
+- **[SETUP.md](../documentation/SETUP.md)** — provision and deploy from scratch.
+- **[ARCHITECTURE.md](../documentation/ARCHITECTURE.md)** — stack, structure, data model, flows.
+- **[CONFIGURATION.md](../documentation/CONFIGURATION.md)** — every setting and where to edit it.
+- **[SECURITY.md](../documentation/SECURITY.md)** — auth, RLS, tokens, CSP, and the RLS audit query.
+- **[REBRANDING.md](../documentation/REBRANDING.md)** — hand the site to a new couple; go-live checklist.
 
-To learn more about Next.js, take a look at the following resources:
+## Scripts
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Script | Does |
+|:-------|:-----|
+| `npm run dev` | Dev server (Turbopack). |
+| `npm run build` | Production build + type-check. |
+| `npm run start` | Serve a production build. |
+| `npm run lint` | ESLint. |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Database
 
-## Deploy on Vercel
+SQL lives in `supabase/`: `schema.sql` (tables, RLS, indexes), `storage-setup.sql`
+(photo bucket), and an optional `seed.sql` (generic starter content;
+`ON CONFLICT DO NOTHING`, so it never overwrites existing settings).
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+> Targets **Next.js 16** — some conventions differ from earlier versions (middleware
+> is `proxy.ts`). Bundled framework docs are under `node_modules/next/dist/docs/`.

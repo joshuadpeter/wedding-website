@@ -25,12 +25,12 @@ export type DateFormat =
   | 'day_short_month_year';   // 10 Oct 2026
 
 export const DATE_FORMAT_OPTIONS: { value: DateFormat; label: string; example: string }[] = [
-  { value: 'default',                label: 'As entered',             example: 'October 10, 2026' },
-  { value: 'month_day_year',         label: 'Month Day, Year',        example: 'October 10, 2026' },
-  { value: 'day_month_year',         label: 'Day Month Year',         example: '10 October 2026' },
-  { value: 'weekday_month_day_year', label: 'Weekday, Month Day, Year', example: 'Saturday, October 10, 2026' },
-  { value: 'short_month_day_year',   label: 'Short Month Day, Year',  example: 'Oct 10, 2026' },
-  { value: 'day_short_month_year',   label: 'Day Short Month Year',   example: '10 Oct 2026' },
+  { value: 'default',                label: 'As entered',             example: 'June 14, 2025' },
+  { value: 'month_day_year',         label: 'Month Day, Year',        example: 'June 14, 2025' },
+  { value: 'day_month_year',         label: 'Day Month Year',         example: '14 June 2025' },
+  { value: 'weekday_month_day_year', label: 'Weekday, Month Day, Year', example: 'Saturday, June 14, 2025' },
+  { value: 'short_month_day_year',   label: 'Short Month Day, Year',  example: 'Jun 14, 2025' },
+  { value: 'day_short_month_year',   label: 'Day Short Month Year',   example: '14 Jun 2025' },
 ];
 
 export type DividerStyle = 'solid' | 'dashed' | 'dotted' | 'double' | 'ornament_classic' | 'ornament_scroll' | 'ornament_floral';
@@ -198,12 +198,12 @@ export interface LayerContext {
 
 export const TEMPLATE_VARIABLES: { token: string; label: string; example: string }[] = [
   { token: '{guest_name}',     label: 'Guest Name',      example: 'John & Jane Smith' },
-  { token: '{partner1}',       label: 'Partner 1',       example: 'Joshua' },
-  { token: '{partner2}',       label: 'Partner 2',       example: 'Sasha' },
-  { token: '{wedding_date}',   label: 'Wedding Date',    example: 'October 10, 2026' },
+  { token: '{partner1}',       label: 'Partner 1',       example: 'Alex' },
+  { token: '{partner2}',       label: 'Partner 2',       example: 'Jordan' },
+  { token: '{wedding_date}',   label: 'Wedding Date',    example: 'June 14, 2025' },
   { token: '{ceremony_time}',  label: 'Ceremony Time',   example: '2:00 PM' },
-  { token: '{venue_name}',     label: 'Venue Name',      example: 'The Anchorage' },
-  { token: '{venue_address}',  label: 'Venue Address',   example: "Hart's Cut, Chaguaramas" },
+  { token: '{venue_name}',     label: 'Venue Name',      example: 'The Grand Ballroom' },
+  { token: '{venue_address}',  label: 'Venue Address',   example: '123 Celebration Ave, Your City' },
   { token: '{rsvp_deadline}',  label: 'RSVP Deadline',   example: 'September 1st 2026' },
 ];
 
@@ -292,7 +292,7 @@ export function resolveLayerPreview(l: TextLayer, ctx: Partial<LayerContext>): s
   const fullCtx: LayerContext = {
     partner1Name: ctx.partner1Name || 'Partner 1',
     partner2Name: ctx.partner2Name || 'Partner 2',
-    weddingDate: ctx.weddingDate || 'October 10, 2026',
+    weddingDate: ctx.weddingDate || 'June 14, 2025',
     ceremonyTime: ctx.ceremonyTime || '2:00 PM',
     venueName: ctx.venueName || 'Venue Name',
     venueAddress: ctx.venueAddress || 'Address',

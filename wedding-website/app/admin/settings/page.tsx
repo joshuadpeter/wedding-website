@@ -2,6 +2,9 @@ import { createClient } from '@/utils/supabase/server';
 import SettingsForm from './SettingsForm';
 import styles from './settings.module.css';
 import type { WeddingInfoMap } from '@/app/page';
+import { DEFAULT_TIMEZONE } from '@/lib/timezones';
+import { RSVP_CONTENT_DEFAULTS, GIFTING_DEFAULTS, VENDOR_FORM_DEFAULTS } from '@/lib/settings-defaults';
+import { parseJsonSection } from '@/lib/wedding-info';
 
 // Helper to safely parse JSON content with a fallback
 function parseJsonContent(content: string | undefined, defaults: Record<string, string>): Record<string, string> {
@@ -53,31 +56,12 @@ export default async function SettingsPage() {
     description: "Dinner, toasts, cake, and dancing — let's celebrate the night away!"
   });
 
-  // Helper to parse a JSON section with typed defaults
-  function parseSection<T extends object>(section: string, defaults: T): T {
-    try { return { ...defaults, ...JSON.parse(infoData[section]?.content || '{}') }; }
-    catch { return defaults; }
-  }
+  // Parse a JSON section with typed defaults (shared merge helper)
+  const parseSection = <T extends object>(section: string, defaults: T): T =>
+    parseJsonSection(infoData[section]?.content, defaults);
 
-  const gifting = parseSection('gifting', {
-    visible: false, showOnDecline: false, heading: 'Gifts & Registry', message: '', paymentLink: '',
-  });
-  const rsvpContent = parseSection('rsvp_content', {
-    greeting: 'Hello {name}, please let us know if you can make it!',
-    acceptLabel: 'Joyfully Accept',
-    declineLabel: 'Regretfully Decline',
-    messagePlaceholder: 'Leave a note or song request...',
-    thankYouTitle: 'Thank You, {name}!',
-    thankYouBody: "Your RSVP has been recorded. We can't wait to celebrate with you!",
-    submitLabel: 'Submit RSVP',
-    declineTitle: "We'll Miss You, {name}!",
-    declineBody: "Thank you for letting us know. We're sorry you won't be able to make it and hope to celebrate with you another time.",
-    attendingQuestion: 'Will you be attending?',
-    partyTitle: 'Who will be joining you?',
-    partyHint: 'Please confirm who from your party will be attending.',
-    soloMessage: 'This invitation has been reserved exclusively for you. We look forward to celebrating with you!',
-    backgroundUrl: '',
-  });
+  const gifting = parseSection('gifting', GIFTING_DEFAULTS);
+  const rsvpContent = parseSection('rsvp_content', RSVP_CONTENT_DEFAULTS);
   const inviteTemplate = parseSection('invite_template', {
     page1ImageUrl: '', page2ImageUrl: '',
     // v2 layer arrays
@@ -107,9 +91,10 @@ export default async function SettingsPage() {
       <div className={styles.card}>
         <SettingsForm 
           initialData={{
-            partner1Name: infoData.couple?.title || 'Joshua',
-            partner2Name: infoData.couple?.content || 'Sasha',
-            weddingDate: infoData.wedding_date?.title || 'October 10, 2026',
+            partner1Name: infoData.couple?.title || '',
+            partner2Name: infoData.couple?.content || '',
+            weddingDate: infoData.wedding_date?.title || '',
+            weddingTimezone: infoData.wedding_timezone?.content || DEFAULT_TIMEZONE,
             ceremonyTime: ceremonyData.time,
             guestArrivalTime: ceremonyData.arrivalTime || '',
             ceremonyDescription: ceremonyData.description,
@@ -167,29 +152,7 @@ export default async function SettingsPage() {
             inviteP1Layers: inviteTemplate.p1Layers,
             inviteP2Layers: inviteTemplate.p2Layers,
             // Phase 7: Vendor Form Settings
-            vendorForm: parseSection('vendor_form', {
-              backgroundUrl: '',
-              cardBg: '#ffffff',
-              cardRadius: '16',
-              accentColor: '#d4af37',
-              headingFont: 'Playfair Display',
-              headingSize: '1.75',
-              bodyFont: 'Inter',
-              bodySize: '0.9375',
-              headingColor: '#1a1a2e',
-              bodyColor: '#333',
-              heading: 'Vendor Information',
-              subheading: 'Please confirm your team details for the event.',
-              submitLabel: 'Submit Details',
-              thankYouTitle: 'Thank You!',
-              thankYouBody: "We've received your details. See you at the event!",
-              showStaffAttending: true,
-              showMealsNeeded: true,
-              showDietaryRestrictions: true,
-              showArrivalTime: true,
-              showPhone: false,
-              showEmail: false,
-            }),
+            vendorForm: parseSection('vendor_form', VENDOR_FORM_DEFAULTS),
           }} 
         />
       </div>

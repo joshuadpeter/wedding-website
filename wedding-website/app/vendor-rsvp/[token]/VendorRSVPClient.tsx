@@ -5,7 +5,8 @@ import { submitVendorRSVP } from './actions';
 import type { Database } from '@/lib/database.types';
 import styles from './vendor-rsvp.module.css';
 
-type Vendor = Database['public']['Tables']['vendors']['Row'];
+// Admin-only fields (notes, field_overrides) are stripped server-side and never reach the browser.
+type Vendor = Omit<Database['public']['Tables']['vendors']['Row'], 'notes' | 'field_overrides'>;
 
 interface FormSettings {
   vendorFormHeading: string;
@@ -97,7 +98,7 @@ export default function VendorRSVPClient({
       {formSettings.vendorFormBackgroundUrl && (
         <div
           className={styles.background}
-          style={{ backgroundImage: `url(${formSettings.vendorFormBackgroundUrl})` }}
+          style={{ backgroundImage: `url("${formSettings.vendorFormBackgroundUrl.replace(/["\\]/g, '')}")` }}
         >
 
         </div>

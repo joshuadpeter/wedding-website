@@ -1,10 +1,15 @@
 import Link from 'next/link';
+import type { Metadata } from 'next';
+import { getWeddingMeta } from '@/lib/wedding-meta';
 import styles from './not-found.module.css';
 
-export const metadata = {
-  title: 'Invitation Not Found | Joshua & Sasha',
-  description: 'We could not find your wedding invitation.',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { coupleNames } = await getWeddingMeta();
+  return {
+    title: `Invitation Not Found | ${coupleNames}`,
+    description: 'We could not find your wedding invitation.',
+  };
+}
 
 export default function InviteNotFound() {
   return (

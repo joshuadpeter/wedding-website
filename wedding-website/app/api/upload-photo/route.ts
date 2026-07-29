@@ -22,14 +22,19 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'File too large. Max 5MB.' }, { status: 400 });
   }
 
-  // Validate file type
-  const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
-  if (!allowedTypes.includes(file.type)) {
+  // Validate file type and derive the extension from the validated MIME type —
+  // never from the user-supplied filename, which could smuggle path separators.
+  const extByType: Record<string, string> = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+  };
+  const ext = extByType[file.type];
+  if (!ext) {
     return NextResponse.json({ error: 'Invalid file type. Use JPG, PNG, or WebP.' }, { status: 400 });
   }
 
   // Generate a unique filename
-  const ext = file.name.split('.').pop() || 'jpg';
   const fileName = `story-photo-${Date.now()}.${ext}`;
 
   const { error: uploadError } = await supabase.storage

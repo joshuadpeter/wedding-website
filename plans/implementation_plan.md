@@ -111,12 +111,34 @@ graph TB
 | Column | Type | Description |
 |:-------|:-----|:------------|
 | `id` | UUID (PK) | Info entry ID |
-| `section` | VARCHAR | Section name (e.g., "ceremony", "reception", "registry") |
-| `title` | VARCHAR | Display title |
-| `content` | TEXT | Rich text content |
+| `section` | VARCHAR (UNIQUE) | Section key (e.g., `couple`, `wedding_date`, `wedding_timezone`, `ceremony`, `rsvp_content`, `vendor_form`) |
+| `title` | VARCHAR | Display title / primary value |
+| `content` | TEXT | Plain string **or** a JSON blob (parsed via `lib/wedding-info.ts` with defaults from `lib/settings-defaults.ts`) |
 | `sort_order` | INT | Display ordering |
-| `is_visible` | BOOLEAN | Toggle visibility |
+| `is_visible` | BOOLEAN | Toggle visibility (drives the public-read RLS policy) |
 | `updated_at` | TIMESTAMP | Last updated |
+
+> **Key/value store, not a rigid schema.** `wedding_info` is upserted on the unique
+> `section` key; simple sections keep a string in `content`, richer ones store JSON.
+> This is what makes the whole site configurable without migrations. See
+> [CONFIGURATION.md](file:///Users/quicksilver/Documents/Dev/AntiGravity/WeddingWebsite/documentation/CONFIGURATION.md) for the full section list.
+
+### `guest_members` Table (party members)
+| Column | Type | Description |
+|:-------|:-----|:------------|
+| `id` | UUID (PK) | Member ID |
+| `guest_id` | UUID (FK → guests, **indexed**) | Owning invite; cascade delete |
+| `first_name` / `last_name` | VARCHAR | Member name |
+| `dietary_restrictions` | TEXT | Admin-only (not shown on the RSVP form) |
+| `is_attending` | BOOLEAN | NULL = not yet responded |
+| `sort_order` | INT | Display order within the party |
+| `is_active` | BOOLEAN | Soft delete |
+
+### Indexes (Phase 7.5)
+`guest_members(guest_id)` · `guests(rsvp_status)` · `guests(is_active)` — plus the
+implicit indexes on primary keys and the unique `invite_token` columns. Added because
+`guest_members` is joined on every RSVP/guest-list load, and the guest filters are hot
+paths (and Phase 8 seating queries will lean on them).
 
 ---
 
@@ -307,7 +329,7 @@ Each layer is an **expandable row** in a list:
 **Problem:** The countdown timer showed different times on localhost vs Vercel due to timezone parsing. Additionally, there was no celebration when the countdown reached zero.
 
 **Solution:**
-1. Pin the wedding date calculation to explicit EDT offset (`-04:00`) to ensure consistency.
+1. Pin the wedding date calculation to explicit EDT offset (`-04:00`) to ensure consistency. _(⚠️ Superseded in Phase 7.5C — the hardcoded offset was replaced by a configurable, DST-safe time zone setting.)_
 2. Add firework ember celebration animation triggered when `time.complete` is true.
 3. Add divider style options to the invite editor.
 4. Update the app icon with a white rounded background.
@@ -366,6 +388,51 @@ Each layer is an **expandable row** in a list:
 - `app/vendor-rsvp/[token]/VendorRSVPClient.tsx` — Client form with CSS variable theming
 - `app/vendor-rsvp/[token]/vendor-rsvp.module.css` — Vendor form styles + Google Fonts import
 - `app/admin/settings/SettingsForm.tsx` — Vendor tab with all design/content/field controls + live preview
+
+---
+
+### Phase 7.5 — Security Hardening, Configurability & Resale Readiness ✅
+
+> A cross-cutting pass driven by a full three-part project review (security, code quality,
+> resale readiness). Goal: make the app secure enough to trust with real guest/vendor PII,
+> and generic enough to hand to — or sell to — another couple. Review output lives in
+> [security_hardening_plan.md](file:///Users/quicksilver/Documents/Dev/AntiGravity/WeddingWebsite/plans/security_hardening_plan.md).
+
+#### A. Full Project Review ✅
+- Three parallel read-only audits — **security**, **code-quality/architecture**, and **resale readiness** — each producing a ranked findings list. Top-severity findings were verified directly against the source before acting.
+
+#### B. Security Hardening ✅
+- **Vendor flow → service-role client.** The public vendor page/action used the anon (RLS-bound) client, but the `vendors` table had no `anon` policy — so the flow was either broken or (as found in the *live* DB) propped up by two rogue `anon USING (true)` policies that exposed the **entire vendor roster** (contacts, phone, email, notes) and allowed anyone to overwrite any vendor row. Moved all vendor reads/writes to `supabaseAdmin`, scoped by the invite token, mirroring the guest flow. The rogue policies were dropped in the live DB.
+  - 💡 **Concept — the RLS / service-role boundary:** unauthenticated flows should reach the DB only through *server-only* service-role code scoped by an unguessable token. Never depend on an `anon USING (true)` policy — it's readable by the whole internet via the REST API.
+- **Auth added** to `/api/vendor-runsheet` and `/api/invite/test` (`requireAuth()`); vendor update now verifies the affected row count.
+- **Guest RSVP access control:** member updates scoped to `guest_id` (fixes an **IDOR**); `party_size` enforced (no headcount inflation / unbounded inserts); `is_active` enforced on submit; free-text length caps.
+  - 💡 **Concept — IDOR (Insecure Direct Object Reference):** when the service-role client bypasses RLS, *every* write must be scoped to the caller's own records in application code, or a token holder can mutate other people's rows by guessing IDs.
+- **Rate limiting** — `lib/rate-limit.ts` (in-memory, per-IP sliding window) applied in `proxy.ts` to the public image/RSVP routes.
+- **Security headers** in `next.config.mjs`: Content-Security-Policy, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, HSTS, `Referrer-Policy`, `Permissions-Policy`.
+- **Reduced data exposure:** public pages now serialize only the fields they render (internal columns like `tag`, `table_assignment`, `access_count`, dietary notes, vendor `notes` stay server-side).
+- **Upload + sink hardening:** storage key extension derived from the validated MIME type (not the filename); `lib/safe-url.ts` sanitizes admin-set links (`https:`-only) and map embeds (Google-hosts-only); CSS `url()` values quote-escaped.
+
+#### C. Configurable Countdown Time Zone ✅
+- Replaced the hardcoded `-04:00` pin with a **`wedding_timezone`** setting (IANA dropdown in `lib/timezones.ts`, chosen in Homepage settings). `LandingClient` resolves "midnight on the wedding day in that zone" DST-safe via `Intl`. Default `America/Port_of_Spain` reproduces the previous behavior exactly.
+  - 💡 **Concept — wall-clock time vs. an instant:** "midnight in a time zone" is not a fixed UTC offset — the offset changes with DST. Compute the absolute instant from the IANA zone (via `Intl.DateTimeFormat`), so the countdown reads identically for every guest regardless of their device's zone.
+
+#### D. Quality Cleanups ✅
+- **DB indexes:** `guest_members(guest_id)`, `guests(rsvp_status)`, `guests(is_active)` (idempotent, in `schema.sql`).
+- **Single source of truth** for JSON section defaults (`lib/settings-defaults.ts`) — previously copy-pasted across 4 files — and one parse helper (`lib/wedding-info.ts`).
+  - 💡 **Concept — DRY defaults:** duplicated default objects silently drift apart; centralizing them means a copy change can't disagree with a read.
+- `papaparse` converted to a dynamic `import()` (out of the initial bundle); removed unused deps `html2pdf.js` + `jimp` (pruned ~1,143 lockfile lines); added a public `app/error.tsx` boundary.
+- **Deliberately deferred** (documented, not silently skipped): unifying the server-action error contract, splitting the large manager components, and running `supabase gen types` to fix `database.types.ts` drift. Each carries risk disproportionate to reward right now.
+  - 💡 **Concept — judgment over checklist:** a "cleanup" that's lateral churn (or risky to verify) on a live production app is worth deferring with a written rationale rather than doing for completeness.
+
+#### E. De-brand for Resale + Documentation ✅
+- **Metadata from settings:** `app/layout.tsx` uses `generateMetadata()` (via `lib/wedding-meta.ts`) so the browser title, description, and Open Graph share cards come from the `couple`/`wedding_date` settings. Same for the invite-not-found title and the vendor run-sheet PDF header/footer.
+- **Fixed a genuine bug:** the RSVP confirmation screen showed a **hardcoded** date — it now reads the date setting.
+- Neutralized all remaining "Joshua/Sasha/October 10 2026/venue" fallbacks and editor example strings; only empty/placeholder content shows on a fresh, unconfigured install.
+- **PDF calligraphy fix:** the run-sheet fetched its Great Vibes font from Google Fonts, which the new CSP `connect-src` blocked (silent fallback to Helvetica). Switched to the self-hosted `public/fonts/GreatVibes-Regular.ttf`.
+  - 💡 **Concept — CSP directives are per-capability:** `connect-src` governs `fetch()`/XHR, while `font-src`/`style-src` govern CSS-loaded fonts. A font pulled via `fetch()` is a `connect-src` request — self-hosting the asset is safer than widening the policy.
+- **Documentation folder** (`documentation/`): SETUP, ARCHITECTURE, CONFIGURATION, SECURITY, REBRANDING + an index; replaced the boilerplate app `README.md`. Added `supabase/seed.sql` (`ON CONFLICT DO NOTHING`, so it can never overwrite live settings).
+
+**Key new files:** `lib/{rate-limit,safe-url,timezones,settings-defaults,wedding-info,wedding-meta}.ts`, `app/error.tsx`, `supabase/seed.sql`, `documentation/*`. **Modified:** `proxy.ts`, `next.config.mjs`, `schema.sql`, and the RSVP/vendor/settings/layout/invite files.
 
 ---
 
@@ -432,6 +499,7 @@ Each layer is an **expandable row** in a list:
 | **Phase 1-5** | ✅ Done | Core site, RSVP, Admin, Settings, Security, Performance ([archive](file:///Users/quicksilver/Documents/Dev/AntiGravity/WeddingWebsite/plans/phases_1_to_5_archive.md)) |
 | **Phase 6** | ✅ Done | **Settings dropdown + Invite Editor v2 (dynamic text layers)** |
 | **Phase 7** | ✅ Done | **Vendor Management, RSVP Flow, Form Settings, PDF Run-Sheet** |
+| **Phase 7.5** | ✅ Done | **Security hardening, configurable time zone, quality cleanups, de-brand for resale + docs** |
 | **Phase 8** | 🔲 Next | **Seating Chart Management & Venue Entry QR Search** |
 | **Phase 9** | 🔲 Planned | **Final Polish — Cross-Browser QA & Lighthouse Audit** |
 | **🎯 Wedding** | **October 10, 2026** | **🎉** |

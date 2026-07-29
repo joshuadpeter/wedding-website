@@ -29,9 +29,9 @@ export default async function VendorsPage() {
   const dateRow = weddingRows?.find(r => r.section === 'wedding_date');
 
   const weddingDetails = {
-    partner1: coupleRow?.title || 'Joshua',
-    partner2: coupleRow?.content || 'Sasha',
-    weddingDate: dateRow?.title || 'October 10, 2026',
+    partner1: coupleRow?.title || 'Partner One',
+    partner2: coupleRow?.content || 'Partner Two',
+    weddingDate: dateRow?.title || '',
   };
 
   return (

@@ -1,5 +1,7 @@
 import { notFound } from 'next/navigation';
 import { supabaseAdmin } from '@/lib/supabase';
+import { RSVP_CONTENT_DEFAULTS, GIFTING_DEFAULTS } from '@/lib/settings-defaults';
+import { parseJsonSection } from '@/lib/wedding-info';
 import RSVPClient from './RSVPClient';
 
 // Ensure the page is dynamically rendered since tokens are unique
@@ -27,8 +29,8 @@ export async function generateMetadata({ params }: Props) {
     .eq('section', 'couple')
     .single();
 
-  const partner1 = coupleInfo?.title || 'Joshua';
-  const partner2 = coupleInfo?.content || 'Sasha';
+  const partner1 = coupleInfo?.title || 'Partner One';
+  const partner2 = coupleInfo?.content || 'Partner Two';
 
   return {
     title: `RSVP | ${partner1} & ${partner2}`,
@@ -80,40 +82,37 @@ export default async function RSVPPage({ params }: Props) {
     "We're sorry, the RSVP deadline for this invitation has passed. If you need to make changes, please contact us directly.";
 
   // Fetch configurable RSVP page content (with defaults)
-  const rsvpContentDefaults = {
-    greeting: 'Hello {name}, please let us know if you can make it!',
-    acceptLabel: 'Joyfully Accept',
-    declineLabel: 'Regretfully Decline',
-    messagePlaceholder: 'Leave a note or song request...',
-    thankYouTitle: 'Thank You, {name}!',
-    thankYouBody: "Your RSVP has been recorded. We can't wait to celebrate with you!",
-    submitLabel: 'Submit RSVP',
-    declineTitle: "We'll Miss You, {name}!",
-    declineBody: "Thank you for letting us know. We're sorry you won't be able to make it and hope to celebrate with you another time.",
-    attendingQuestion: 'Will you be attending?',
-    partyTitle: 'Who will be joining you?',
-    partyHint: 'Please confirm who from your party will be attending.',
-    soloMessage: 'This invitation has been reserved exclusively for you. We look forward to celebrating with you!',
-    backgroundUrl: '',
-  };
-  let rsvpContent = rsvpContentDefaults;
-  try {
-    const parsed = JSON.parse(infoMap.rsvp_content?.content || '{}');
-    rsvpContent = { ...rsvpContentDefaults, ...parsed };
-  } catch { /* use defaults */ }
+  const rsvpContent = parseJsonSection(infoMap.rsvp_content?.content, RSVP_CONTENT_DEFAULTS);
 
   // Fetch gifting info (only rendered on RSVP confirmation screen)
   let giftingInfo: { heading: string; message: string; paymentLink: string; showOnDecline: boolean } | null = null;
   try {
     const g = JSON.parse(infoMap.gifting?.content || '{}');
     if (g.visible) {
-      giftingInfo = { heading: g.heading || 'Gifts & Registry', message: g.message || '', paymentLink: g.paymentLink || '', showOnDecline: g.showOnDecline ?? false };
+      giftingInfo = { heading: g.heading || GIFTING_DEFAULTS.heading, message: g.message || '', paymentLink: g.paymentLink || '', showOnDecline: g.showOnDecline ?? false };
     }
   } catch { /* hidden */ }
 
-  const { guest_members: rawMembers, ...guestData } = guest;
+  // Ship only the fields the form renders — internal/admin data (tag,
+  // table_assignment, access_count, email, dietary notes, …) stays server-side.
+  const guestData = {
+    first_name: guest.first_name,
+    last_name: guest.last_name,
+    party_size: guest.party_size,
+    rsvp_status: guest.rsvp_status,
+    attending_count: guest.attending_count,
+    message: guest.message,
+    token_expires_at: guest.token_expires_at,
+  };
   // Only pass active members to the RSVP form
-  const members = (rawMembers || []).filter((m: any) => m.is_active !== false);
+  const members = (guest.guest_members || [])
+    .filter((m: any) => m.is_active !== false)
+    .map((m: any) => ({
+      id: m.id,
+      first_name: m.first_name,
+      last_name: m.last_name,
+      is_attending: m.is_attending,
+    }));
 
   return (
     <RSVPClient
@@ -124,6 +123,7 @@ export default async function RSVPPage({ params }: Props) {
       ceremonyTime={ceremonyTime}
       receptionTime={receptionTime}
       venueName={infoMap.venue?.title || 'Venue Name'}
+      weddingDate={infoMap.wedding_date?.title || ''}
       rsvpExpired={rsvpExpired}
       expiryMessage={expiryMessage}
       rsvpContent={rsvpContent}

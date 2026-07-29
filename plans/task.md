@@ -187,6 +187,47 @@
 - [x] Live preview panel showing all changes in real time
 - [x] Google Fonts import for vendor RSVP page (Great Vibes, Lora, Montserrat, Raleway, Lato, Merriweather, Dancing Script, Josefin Sans, Libre Baskerville)
 
+## Phase 7.5: Security Hardening, Configurability & Resale Readiness ✅
+
+> Post-review cross-cutting pass — secure the app, make it fully configurable, and de-brand it for hand-off/resale. Full write-up in `plans/security_hardening_plan.md`.
+
+### Full Project Review ✅
+- [x] Three parallel read-only audits — security, code-quality/architecture, resale readiness
+- [x] Verify top-severity findings against source before acting
+
+### Security Hardening ✅
+- [x] Vendor flow → `supabaseAdmin` (token-scoped), matching the guest flow _(fixes anon-client-vs-RLS mismatch)_
+- [x] Drop two rogue `anon USING (true)` policies on `vendors` in the live DB _(they exposed the full roster)_
+- [x] `requireAuth()` on `/api/vendor-runsheet` and `/api/invite/test`
+- [x] Vendor update verifies affected row count
+- [x] Guest RSVP: scope member updates to `guest_id` _(IDOR fix)_
+- [x] Guest RSVP: enforce `party_size`, enforce `is_active` on submit, cap free-text lengths
+- [x] Per-IP rate limiting (`lib/rate-limit.ts` in `proxy.ts`) on public image/RSVP routes
+- [x] Security headers in `next.config.mjs` (CSP, X-Frame-Options, nosniff, HSTS, Referrer-Policy, Permissions-Policy)
+- [x] Serialize only rendered fields to public pages _(hide internal columns)_
+- [x] Upload extension from validated MIME; `lib/safe-url.ts` link/embed sanitizers; quoted CSS `url()`
+- [x] Verified with `npm run build`, `npm run lint`, `/security-review`, and live anon smoke tests (401s)
+
+### Configurable Countdown Time Zone ✅
+- [x] `wedding_timezone` setting + IANA dropdown (`lib/timezones.ts`) in Homepage settings
+- [x] DST-safe target-instant computation via `Intl` in `LandingClient` _(replaces hardcoded `-04:00`)_
+- [x] Style the timezone `<select>` to match the rest of the form
+
+### Quality Cleanups ✅
+- [x] DB indexes: `guest_members(guest_id)`, `guests(rsvp_status)`, `guests(is_active)`
+- [x] Single source of truth for section defaults (`lib/settings-defaults.ts`) + one parse helper (`lib/wedding-info.ts`)
+- [x] `papaparse` → dynamic import; remove unused `html2pdf.js` + `jimp`
+- [x] Add public `app/error.tsx` boundary
+- [ ] _Deferred (documented):_ unify server-action error contract; split large manager components; `supabase gen types` for `database.types.ts` drift
+
+### De-brand for Resale + Docs ✅
+- [x] `generateMetadata()` builds SEO/OG from settings (`lib/wedding-meta.ts`); same for invite-not-found + vendor run-sheet PDF
+- [x] Fix hardcoded date on the RSVP confirmation screen _(now reads the setting)_
+- [x] Neutralize all Joshua/Sasha/date/venue fallbacks + editor example strings
+- [x] Fix run-sheet calligraphy font (CSP blocked the Google fetch → self-host `public/fonts/GreatVibes-Regular.ttf`)
+- [x] `documentation/` folder: SETUP, ARCHITECTURE, CONFIGURATION, SECURITY, REBRANDING + index; replace boilerplate app README
+- [x] `supabase/seed.sql` for fresh installs (`ON CONFLICT DO NOTHING` — never overwrites live data)
+
 ## Phase 8: Seating Chart & Venue Entry 🔲
 
 > Table management for admins, and seamless seat finding for guests at the venue
@@ -221,6 +262,17 @@
   - `ALTER TABLE` for UNIQUE constraint on `wedding_info.section`
   - `CREATE FUNCTION` for `increment_access_count`
   - `REVOKE` anon write access + add anon SELECT policy on `wedding_info`
+- [x] **Drop rogue `anon` policies on `vendors`** (verified live via `pg_policies`; only the `wedding_info` public-read policy remains) — Phase 7.5
+- [ ] **Apply Phase 7.5 index block** from `schema.sql` to the live DB (`guest_members(guest_id)`, `guests(rsvp_status)`, `guests(is_active)`) — idempotent, `CREATE INDEX IF NOT EXISTS`
+- [ ] _(New couple only)_ Optionally run `supabase/seed.sql` for starter content — safe (`ON CONFLICT DO NOTHING`)
+
+### Tech-Debt Follow-ups (from Phase 7.5 review — deferred, not blocking)
+- [ ] Regenerate `lib/database.types.ts` with `supabase gen types typescript` to fix drift vs. `schema.sql` (phantom `guests.rsvp_deadline`, `access_logs` key mismatch, missing `admin_users.role`)
+- [ ] Unify server-action error contract (`deleteGuest`/`deleteVendor` throw vs. others return `{ error }`)
+- [ ] Split the large manager components (`GuestManager` ~1366 LOC, `SettingsForm` ~1090, `VendorManager` ~869)
+- [ ] Move to a nonce-based CSP `script-src` (currently allows `'unsafe-inline'` for Next hydration)
+- [ ] Expose site theme (accent color, fonts) + favicon as settings for a fully white-label product
+- [ ] Reconsider the render-blocking Google Fonts `@import` in 3 CSS modules (loads the font-picker fonts; needs care to avoid visual regressions)
 
 ### Future Considerations
 - [ ] **Travel & Accommodations** — Section with hotel and travel info

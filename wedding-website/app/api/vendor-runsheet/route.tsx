@@ -1,18 +1,30 @@
 import { ImageResponse } from 'next/og';
-import { createClient } from '@/utils/supabase/server';
+import { requireAuth } from '@/lib/auth';
+import { supabaseAdmin } from '@/lib/supabase';
+import { getWeddingMeta } from '@/lib/wedding-meta';
 
 export const runtime = 'nodejs';
 
 /**
  * GET /api/vendor-runsheet
- * 
+ *
  * Generates a vendor run-sheet as a PNG image (rendered via Satori/ImageResponse).
  * The client then embeds this into a PDF using pdf-lib.
+ *
+ * Admin-only: exposes the full vendor roster (contact details, notes), so it must
+ * never be reachable unauthenticated. Reads go through the service-role client
+ * only after the auth check passes.
  */
 export async function GET() {
   try {
-    const supabase = await createClient();
-    const { data: vendors, error } = await supabase
+    await requireAuth();
+  } catch {
+    return new Response('Unauthorized', { status: 401 });
+  }
+
+  try {
+    const meta = await getWeddingMeta();
+    const { data: vendors, error } = await supabaseAdmin
       .from('vendors')
       .select('*')
       .order('role', { ascending: true })
@@ -58,8 +70,10 @@ export async function GET() {
             <div style={{ fontSize: '28px', fontWeight: 700, color: '#111827', letterSpacing: '0.04em' }}>
               Vendor Run-Sheet
             </div>
-            <div style={{ fontSize: '16px', color: '#6b7280', marginTop: '4px' }}>Joshua & Sasha</div>
-            <div style={{ fontSize: '13px', color: '#9ca3af', marginTop: '2px' }}>October 10, 2026</div>
+            <div style={{ fontSize: '16px', color: '#6b7280', marginTop: '4px' }}>{meta.coupleNames}</div>
+            {meta.weddingDate ? (
+              <div style={{ fontSize: '13px', color: '#9ca3af', marginTop: '2px' }}>{meta.weddingDate}</div>
+            ) : null}
           </div>
 
           {/* Summary */}
@@ -139,7 +153,7 @@ export async function GET() {
             fontSize: '10px', color: '#9ca3af',
           }}>
             <div>Generated: {generated}</div>
-            <div>Vendor Run-Sheet — Joshua & Sasha</div>
+            <div>Vendor Run-Sheet — {meta.coupleNames}</div>
           </div>
         </div>
       ),

@@ -222,3 +222,17 @@ TO authenticated
 USING (true);
 
 GRANT ALL ON public.vendors TO authenticated, service_role;
+
+-- ==========================================
+-- 11. Indexes
+-- ==========================================
+-- Idempotent — safe to run against an existing database as a migration.
+-- Primary keys and UNIQUE columns (guests.invite_token, vendors.invite_token)
+-- are already indexed implicitly; these cover the remaining hot lookup paths.
+
+-- Joined on every RSVP page load and the admin guest list (guests → guest_members).
+CREATE INDEX IF NOT EXISTS idx_guest_members_guest_id ON public.guest_members (guest_id);
+
+-- Common admin filters / analytics on the guest list.
+CREATE INDEX IF NOT EXISTS idx_guests_rsvp_status ON public.guests (rsvp_status);
+CREATE INDEX IF NOT EXISTS idx_guests_is_active ON public.guests (is_active);

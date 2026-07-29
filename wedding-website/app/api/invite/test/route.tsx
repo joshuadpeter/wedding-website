@@ -1,4 +1,5 @@
 import { ImageResponse } from 'next/og';
+import { requireAuth } from '@/lib/auth';
 import {
   loadFonts, getFontConfig, getImageAsDataUrl,
   fetchWeddingConfig, generateQrDataUrl,
@@ -9,12 +10,21 @@ export const runtime = 'nodejs';
 
 /**
  * Test route: /api/invite/test
- * 
+ *
  * Generates a test invite image using the dynamic layer system.
  * Supports both P1 (front) and P2 (back) preview via ?page=p1|p2.
  * Uses the saved layer arrays from the template config.
+ *
+ * Admin-only: this is a preview/debug tool used by the invite editor —
+ * it discloses the live template design and burns CPU on every hit.
  */
 export async function GET(request: Request) {
+  try {
+    await requireAuth();
+  } catch {
+    return new Response('Unauthorized', { status: 401 });
+  }
+
   try {
     const url = new URL(request.url);
     const printed = url.searchParams.get('printed') === 'true';

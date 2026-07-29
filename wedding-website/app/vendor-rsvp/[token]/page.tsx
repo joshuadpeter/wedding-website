@@ -1,32 +1,34 @@
-import { createClient } from '@/utils/supabase/server';
+import { supabaseAdmin } from '@/lib/supabase';
 import { notFound } from 'next/navigation';
+import { VENDOR_FORM_DEFAULTS as VF } from '@/lib/settings-defaults';
 import VendorRSVPClient from './VendorRSVPClient';
 
-// Default form settings (using the prefixed keys the client component expects)
+// Default form settings, using the prefixed keys the client component expects,
+// sourced from the shared short-key defaults so the values stay in one place.
 const DEFAULT_FORM_SETTINGS = {
-  vendorFormHeading: 'Vendor Information',
-  vendorFormSubheading: 'Please confirm your team details for the event.',
-  vendorFormSubmitLabel: 'Submit Details',
-  vendorFormThankYouTitle: 'Thank You!',
-  vendorFormThankYouBody: "We've received your details. See you at the event!",
-  vendorFormBackgroundUrl: '',
+  vendorFormHeading: VF.heading,
+  vendorFormSubheading: VF.subheading,
+  vendorFormSubmitLabel: VF.submitLabel,
+  vendorFormThankYouTitle: VF.thankYouTitle,
+  vendorFormThankYouBody: VF.thankYouBody,
+  vendorFormBackgroundUrl: VF.backgroundUrl,
 
-  vendorFormCardBg: '#ffffff',
-  vendorFormCardRadius: '16',
-  vendorFormAccentColor: '#d4af37',
-  vendorFormHeadingFont: 'Playfair Display',
-  vendorFormHeadingSize: '1.75',
-  vendorFormBodyFont: 'Inter',
-  vendorFormBodySize: '0.9375',
-  vendorFormHeadingColor: '#1a1a2e',
-  vendorFormBodyColor: '#333',
+  vendorFormCardBg: VF.cardBg,
+  vendorFormCardRadius: VF.cardRadius,
+  vendorFormAccentColor: VF.accentColor,
+  vendorFormHeadingFont: VF.headingFont,
+  vendorFormHeadingSize: VF.headingSize,
+  vendorFormBodyFont: VF.bodyFont,
+  vendorFormBodySize: VF.bodySize,
+  vendorFormHeadingColor: VF.headingColor,
+  vendorFormBodyColor: VF.bodyColor,
   // Default field visibility
-  showStaffAttending: true,
-  showMealsNeeded: true,
-  showDietaryRestrictions: true,
-  showArrivalTime: true,
-  showPhone: false,
-  showEmail: false,
+  showStaffAttending: VF.showStaffAttending,
+  showMealsNeeded: VF.showMealsNeeded,
+  showDietaryRestrictions: VF.showDietaryRestrictions,
+  showArrivalTime: VF.showArrivalTime,
+  showPhone: VF.showPhone,
+  showEmail: VF.showEmail,
 };
 
 export default async function VendorRSVPPage({
@@ -35,10 +37,10 @@ export default async function VendorRSVPPage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  const supabase = await createClient();
 
-  // Look up vendor by token
-  const { data: vendor, error } = await supabase
+  // Public, unauthenticated flow — read via the service-role client (bypasses RLS)
+  // and scope strictly by the unguessable invite token, exactly like the guest RSVP flow.
+  const { data: vendor, error } = await supabaseAdmin
     .from('vendors')
     .select('*')
     .eq('invite_token', token)
@@ -49,7 +51,7 @@ export default async function VendorRSVPPage({
   }
 
   // Fetch vendor form settings from wedding_info
-  const { data: settingsRow } = await supabase
+  const { data: settingsRow } = await supabaseAdmin
     .from('wedding_info')
     .select('content')
     .eq('section', 'vendor_form')
@@ -99,9 +101,13 @@ export default async function VendorRSVPPage({
     showEmail: overrides.showEmail ?? formSettings.showEmail,
   };
 
+  // Don't ship admin-only internal fields to the browser. Field visibility is already
+  // resolved above, so `notes` and `field_overrides` are never needed client-side.
+  const { notes: _notes, field_overrides: _fieldOverrides, ...safeVendor } = vendor;
+
   return (
     <VendorRSVPClient
-      vendor={vendor}
+      vendor={safeVendor}
       formSettings={formSettings}
       visibleFields={visibleFields}
     />

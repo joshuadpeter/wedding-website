@@ -17,7 +17,7 @@ export async function submitRSVP(prevState: RSVPActionState, formData: FormData)
     const token = formData.get('token') as string;
     const rsvpStatus = formData.get('rsvpStatus') as 'attending' | 'declined';
     const membersJson = formData.get('membersData') as string | null;
-    const message = formData.get('message') as string || '';
+    const message = ((formData.get('message') as string) || '').slice(0, 2000);
 
     if (!token) {
       return { success: false, error: 'Invalid token.' };
@@ -27,11 +27,12 @@ export async function submitRSVP(prevState: RSVPActionState, formData: FormData)
       return { success: false, error: 'Please select whether you are attending.' };
     }
 
-    // Verify token exists and is valid
+    // Verify token exists and is valid (deactivated tokens cannot submit)
     const { data: guest, error: fetchError } = await supabaseAdmin
       .from('guests')
       .select('*')
       .eq('invite_token', token)
+      .eq('is_active', true)
       .single();
 
     if (fetchError || !guest) {
@@ -62,28 +63,52 @@ export async function submitRSVP(prevState: RSVPActionState, formData: FormData)
       attendingCount = 0;
     } else if (membersJson) {
       try {
-        const members: MemberRSVPInput[] = JSON.parse(membersJson);
+        const parsed: unknown = JSON.parse(membersJson);
+
+        // membersJson is client-controlled — validate shape and bound its size to the
+        // party allowance (the form only ever renders party_size - 1 member slots).
+        const members: MemberRSVPInput[] = (Array.isArray(parsed) ? parsed : [])
+          .filter((m): m is MemberRSVPInput =>
+            !!m && typeof m === 'object' &&
+            (m.id === undefined || typeof m.id === 'string') &&
+            typeof m.firstName === 'string' &&
+            (m.lastName === undefined || typeof m.lastName === 'string') &&
+            typeof m.isAttending === 'boolean'
+          )
+          .slice(0, Math.max((guest.party_size || 1) - 1, 0));
 
         // Compute attending count from FORM DATA (includes checked blank slots
-        // that may not get a DB record because no name was provided)
+        // that may not get a DB record because no name was provided), capped at party_size
         const checkedCount = members.filter(m => m.isAttending).length;
-        attendingCount = 1 + checkedCount; // +1 for primary guest
+        attendingCount = Math.min(1 + checkedCount, guest.party_size || 1);
+
+        // Bound inserts by the slots actually free in the party — otherwise repeated
+        // submissions with fresh names could accumulate rows past the allowance.
+        const { count: existingCount } = await supabaseAdmin
+          .from('guest_members')
+          .select('id', { count: 'exact', head: true })
+          .eq('guest_id', guest.id)
+          .eq('is_active', true);
+        let freeSlots = Math.max((guest.party_size || 1) - 1 - (existingCount || 0), 0);
 
         for (const m of members) {
           if (m.id) {
-            // Update existing named member
+            // Update existing named member — scoped to this guest's party so a token
+            // holder can never mutate members belonging to other invitations
             await supabaseAdmin
               .from('guest_members')
               .update({ is_attending: m.isAttending })
-              .eq('id', m.id);
-          } else if (m.firstName.trim()) {
+              .eq('id', m.id)
+              .eq('guest_id', guest.id);
+          } else if (m.firstName.trim() && freeSlots > 0) {
             // Insert a new member (blank slot guest filled in)
+            freeSlots -= 1;
             await supabaseAdmin
               .from('guest_members')
               .insert({
                 guest_id: guest.id,
-                first_name: m.firstName.trim(),
-                last_name: m.lastName?.trim() || null,
+                first_name: m.firstName.trim().slice(0, 100),
+                last_name: m.lastName?.trim().slice(0, 100) || null,
                 is_attending: m.isAttending,
               });
           }

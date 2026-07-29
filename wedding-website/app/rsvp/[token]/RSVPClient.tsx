@@ -5,9 +5,20 @@ import Link from 'next/link';
 import { submitRSVP } from './actions';
 import styles from './rsvp.module.css';
 import type { Database } from '@/lib/database.types';
+import { safeHttpsUrl } from '@/lib/safe-url';
+import { RSVP_CONTENT_DEFAULTS } from '@/lib/settings-defaults';
 
-type GuestRow = Database['public']['Tables']['guests']['Row'];
-type MemberRow = Database['public']['Tables']['guest_members']['Row'];
+// Only the fields the RSVP form actually renders — internal/admin fields
+// (tag, table_assignment, access_count, email, …) are stripped server-side
+// and must never be added back to this payload.
+type GuestRow = Pick<
+  Database['public']['Tables']['guests']['Row'],
+  'first_name' | 'last_name' | 'party_size' | 'rsvp_status' | 'attending_count' | 'message' | 'token_expires_at'
+>;
+type MemberRow = Pick<
+  Database['public']['Tables']['guest_members']['Row'],
+  'id' | 'first_name' | 'last_name' | 'is_attending'
+>;
 
 interface MemberState {
   id?: string;          // Undefined for blank (new) slots
@@ -48,6 +59,7 @@ interface RSVPClientProps {
   ceremonyTime: string;
   receptionTime: string;
   venueName: string;
+  weddingDate: string;
   rsvpExpired: boolean;
   expiryMessage: string;
   rsvpContent?: RSVPContentConfig;
@@ -63,27 +75,16 @@ export default function RSVPClient({
   ceremonyTime,
   receptionTime,
   venueName,
+  weddingDate,
   rsvpExpired,
   expiryMessage,
   rsvpContent: rsvpContentProp,
   giftingInfo,
   backgroundUrl,
 }: RSVPClientProps) {
-  // Merge provided content with hardcoded defaults so old data still works
+  // Merge provided content with shared defaults so old data still works
   const rc: RSVPContentConfig = {
-    greeting: 'Hello {name}, please let us know if you can make it!',
-    acceptLabel: 'Joyfully Accept',
-    declineLabel: 'Regretfully Decline',
-    messagePlaceholder: 'Leave a note or song request...',
-    thankYouTitle: 'Thank You, {name}!',
-    thankYouBody: "Your RSVP has been recorded. We can't wait to celebrate with you!",
-    submitLabel: 'Submit RSVP',
-    declineTitle: "We'll Miss You, {name}!",
-    declineBody: "Thank you for letting us know. We're sorry you won't be able to make it and hope to celebrate with you another time.",
-    attendingQuestion: 'Will you be attending?',
-    partyTitle: 'Who will be joining you?',
-    partyHint: 'Please confirm who from your party will be attending.',
-    soloMessage: 'This invitation has been reserved exclusively for you. We look forward to celebrating with you!',
+    ...RSVP_CONTENT_DEFAULTS,
     ...rsvpContentProp,
   };
   const guestFullName = `${guest.first_name} ${guest.last_name}`;
@@ -268,7 +269,7 @@ export default function RSVPClient({
               </p>
             )}
             <hr className={styles.responseDivider} />
-            <p className={styles.responseDate}>October 10, 2026</p>
+            {weddingDate && <p className={styles.responseDate}>{weddingDate}</p>}
             {ceremonyInvited ? (
               <p>Ceremony begins at {ceremonyTime}</p>
             ) : (
@@ -497,8 +498,8 @@ function GiftingBlock({ info, styles }: { info: { heading: string; message: stri
             line.trim() ? <p key={i}>{line}</p> : <br key={i} />
           )}
         </div>
-        {info.paymentLink && (
-          <a href={info.paymentLink} className={styles.giftingButton} target="_blank" rel="noopener noreferrer">
+        {safeHttpsUrl(info.paymentLink) && (
+          <a href={safeHttpsUrl(info.paymentLink)} className={styles.giftingButton} target="_blank" rel="noopener noreferrer">
             Give a Gift
           </a>
         )}

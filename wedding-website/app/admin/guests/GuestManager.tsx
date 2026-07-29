@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useRef, useEffect, useActionState } from 'react';
-import Papa from 'papaparse';
 import { addGuest, deleteGuest, importGuests, updateGuest, type MemberInput } from './actions';
 import { computeGuestStats, StatsBar } from '../StatsBar';
 import styles from './guests.module.css';
@@ -468,7 +467,8 @@ export default function GuestManager({ initialGuests, baseUrl }: { initialGuests
     });
   };
 
-  const exportCsv = () => {
+  const exportCsv = async () => {
+    const { default: Papa } = await import('papaparse');
     const csvData = guests.map(g => ({
       'First Name': g.first_name,
       'Last Name': g.last_name,
@@ -530,11 +530,12 @@ export default function GuestManager({ initialGuests, baseUrl }: { initialGuests
     URL.revokeObjectURL(url);
   };
 
-  const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setIsImporting(true);
     try {
+      const { default: Papa } = await import('papaparse');
       Papa.parse(file, {
         header: true,
         skipEmptyLines: true,

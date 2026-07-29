@@ -5,7 +5,7 @@ import AdminSidebar from './AdminSidebar';
 import styles from './admin.module.css';
 
 export const metadata = {
-  title: 'Admin Dashboard | Joshua & Sasha',
+  title: 'Admin Dashboard',
 };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {

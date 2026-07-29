@@ -5,6 +5,7 @@ import { saveHomepageSettings, saveRsvpSettings, saveInviteTemplateSettings, sav
 import InviteEditor from './InviteEditor';
 import type { TextLayer } from '@/app/api/invite/shared';
 import { DEFAULT_P1_LAYERS, DEFAULT_P2_LAYERS } from '@/app/api/invite/shared';
+import { TIMEZONE_OPTIONS } from '@/lib/timezones';
 import styles from './settings.module.css';
 
 interface ScheduleEvent {
@@ -19,6 +20,7 @@ interface SettingsData {
   partner1Name: string;
   partner2Name: string;
   weddingDate: string;
+  weddingTimezone: string;
   ceremonyTime: string;
   guestArrivalTime: string;
   ceremonyDescription: string;
@@ -320,11 +322,11 @@ export default function SettingsForm({ initialData }: { initialData: SettingsDat
               <div className={styles.formRow}>
                 <div className={styles.inputGroup}>
                   <label htmlFor="partner1Name">Partner 1 Name</label>
-                  <input type="text" id="partner1Name" name="partner1Name" defaultValue={initialData.partner1Name} placeholder="Joshua" required />
+                  <input type="text" id="partner1Name" name="partner1Name" defaultValue={initialData.partner1Name} placeholder="e.g. Alex" required />
                 </div>
                 <div className={styles.inputGroup}>
                   <label htmlFor="partner2Name">Partner 2 Name</label>
-                  <input type="text" id="partner2Name" name="partner2Name" defaultValue={initialData.partner2Name} placeholder="Sasha" required />
+                  <input type="text" id="partner2Name" name="partner2Name" defaultValue={initialData.partner2Name} placeholder="e.g. Jordan" required />
                 </div>
               </div>
             </div>
@@ -333,9 +335,20 @@ export default function SettingsForm({ initialData }: { initialData: SettingsDat
             <div className={styles.sectionGroup}>
               <h2 className={styles.sectionTitle}>Wedding Date</h2>
               <p className={styles.sectionHint}>Shown in the hero, countdown timer, and footer.</p>
-              <div className={styles.inputGroup}>
-                <label htmlFor="weddingDate">Date (e.g. October 10, 2026)</label>
-                <input type="text" id="weddingDate" name="weddingDate" defaultValue={initialData.weddingDate} placeholder="October 10, 2026" required />
+              <div className={styles.formRow}>
+                <div className={styles.inputGroup}>
+                  <label htmlFor="weddingDate">Date (e.g. June 14, 2025)</label>
+                  <input type="text" id="weddingDate" name="weddingDate" defaultValue={initialData.weddingDate} placeholder="June 14, 2025" required />
+                </div>
+                <div className={styles.inputGroup}>
+                  <label htmlFor="weddingTimezone">Time Zone</label>
+                  <select id="weddingTimezone" name="weddingTimezone" defaultValue={initialData.weddingTimezone}>
+                    {TIMEZONE_OPTIONS.map((tz) => (
+                      <option key={tz.value} value={tz.value}>{tz.label}</option>
+                    ))}
+                  </select>
+                  <span className={styles.sectionHint}>Anchors the countdown timer so it&apos;s the same for every guest, wherever they are.</span>
+                </div>
               </div>
             </div>
 

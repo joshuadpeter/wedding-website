@@ -234,7 +234,7 @@ export async function fetchWeddingConfig(): Promise<WeddingConfig> {
   return {
     partner1: info.couple?.title || 'Partner 1',
     partner2: info.couple?.content || 'Partner 2',
-    weddingDate: info.wedding_date?.title || 'October 10, 2026',
+    weddingDate: info.wedding_date?.title || '',
     ceremonyTime,
     cocktailTime,
     receptionTime,
@@ -541,12 +541,12 @@ const MAX_NAMES_SHOWN = 4;
 /**
  * Builds the guest name string for the invite.
  * 
- * Solo: "Joshua Smith"
- * 2 named: "Joshua & Sasha"  
- * 3 named: "Joshua, Sasha & Amanda"
- * 4 named: "Joshua, Sasha, Amanda & Mark"
- * 5+ named: "Joshua, Sasha, Amanda & 2 others"
- * Mixed (named + unnamed): "Joshua Smith & Guest" / "Joshua, Sasha & 1 Guest"
+ * Solo: "Alex Smith"
+ * 2 named: "Alex & Jordan"
+ * 3 named: "Alex, Jordan & Sam"
+ * 4 named: "Alex, Jordan, Sam & Riley"
+ * 5+ named: "Alex, Jordan, Sam & 2 others"
+ * Mixed (named + unnamed): "Alex Smith & Guest" / "Alex, Jordan & 1 Guest"
  */
 export function buildGuestNameString(
   guest: GuestRow,
@@ -582,7 +582,7 @@ export function buildGuestNameString(
     return `${shown.join(', ')} & ${remaining} others`;
   }
 
-  // Has unnamed guests: "Joshua Smith & Guest" or "Joshua, Sasha & 2 Guests"
+  // Has unnamed guests: "Alex Smith & Guest" or "Alex, Jordan & 2 Guests"
   const guestWord = unnamedCount === 1 ? 'Guest' : 'Guests';
   if (allNames.length === 1) {
     return `${primaryName} & ${unnamedCount} ${guestWord}`;

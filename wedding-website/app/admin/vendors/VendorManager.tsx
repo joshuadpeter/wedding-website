@@ -436,11 +436,12 @@ export default function VendorManager({
       const helvetica = await pdf.embedFont(StandardFonts.Helvetica);
       const helveticaBold = await pdf.embedFont(StandardFonts.HelveticaBold);
 
-      // Embed calligraphy font for couple names
+      // Embed calligraphy font for couple names. Served from our own /public
+      // (same-origin) rather than fetched from Google Fonts, so it works offline
+      // and isn't blocked by the site's Content-Security-Policy.
       let calligraphyFont = helveticaBold; // fallback
       try {
-        const fontUrl = 'https://fonts.gstatic.com/s/greatvibes/v19/RWmMoKWR9v4ksMfaWd_JN-XCg6UKDXlq.ttf';
-        const fontBytes = await fetch(fontUrl).then(r => r.arrayBuffer());
+        const fontBytes = await fetch('/fonts/GreatVibes-Regular.ttf').then(r => r.arrayBuffer());
         calligraphyFont = await pdf.embedFont(fontBytes);
       } catch {
         // Use bold Helvetica as fallback
