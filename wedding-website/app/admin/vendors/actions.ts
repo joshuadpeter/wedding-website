@@ -124,11 +124,12 @@ export async function updateVendor(
   return { success: true };
 }
 
-export async function deleteVendor(id: string) {
+export async function deleteVendor(id: string): Promise<VendorActionState> {
   const { supabase } = await requireAuth();
   const { error } = await supabase.from('vendors').delete().eq('id', id);
   if (error) {
-    throw new Error(`Failed to delete vendor: ${error.message}`);
+    return { error: `Failed to delete vendor: ${error.message}` };
   }
   revalidatePath('/admin', 'layout');
+  return { success: true };
 }

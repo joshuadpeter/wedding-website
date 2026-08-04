@@ -398,13 +398,13 @@ export default function VendorManager({
   };
 
   const handleDelete = async (id: string) => {
-    try {
-      await deleteVendor(id);
-      setVendors(prev => prev.filter(v => v.id !== id));
-      setConfirmDeleteId(null);
-    } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : 'Delete failed');
+    const res = await deleteVendor(id);
+    if (res?.error) {
+      alert(res.error);
+      return;
     }
+    setVendors(prev => prev.filter(v => v.id !== id));
+    setConfirmDeleteId(null);
   };
 
   const handleUpdate = async (id: string, data: Parameters<typeof updateVendor>[1]) => {

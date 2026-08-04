@@ -728,17 +728,15 @@ export default function GuestManager({
 
   const handleDelete = async (id: string) => {
     setIsDeleting(true);
-    try {
-      await deleteGuest(id);
-      // Optimistically remove from local state immediately
+    const res = await deleteGuest(id);
+    if (res?.error) {
+      alert(res.error);
+    } else {
       setGuests(prev => prev.filter(g => g.id !== id));
       setSelectedIds(prev => { const next = new Set(prev); next.delete(id); return next; });
-    } catch (err: any) {
-      alert(`Failed to delete guest: ${err.message}`);
-    } finally {
-      setIsDeleting(false);
-      setConfirmDeleteId(null);
     }
+    setIsDeleting(false);
+    setConfirmDeleteId(null);
   };
 
   // Phase 4b: Bulk delete
@@ -747,10 +745,11 @@ export default function GuestManager({
     const ids = Array.from(selectedIds);
     for (let i = 0; i < ids.length; i++) {
       setBulkDeleteProgress(`Deleting ${i + 1} of ${ids.length}…`);
-      try {
-        await deleteGuest(ids[i]);
+      const res = await deleteGuest(ids[i]);
+      if (!res?.error) {
         setGuests(prev => prev.filter(g => g.id !== ids[i]));
-      } catch { /* continue with remaining */ }
+      }
+      // On error, leave the guest in the list and continue with the rest.
     }
     setBulkDeleteProgress(null);
     setSelectedIds(new Set());
