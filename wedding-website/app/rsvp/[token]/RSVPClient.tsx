@@ -51,6 +51,11 @@ interface GiftingInfo {
   showOnDecline?: boolean;
 }
 
+interface SeatingInfo {
+  assignments: { name: string; table: string }[];
+  sameTable: string | null; // set when the whole attending party shares one table
+}
+
 interface RSVPClientProps {
   guest: GuestRow;
   members: MemberRow[];
@@ -65,6 +70,7 @@ interface RSVPClientProps {
   rsvpContent?: RSVPContentConfig;
   giftingInfo?: GiftingInfo | null;
   backgroundUrl?: string;
+  seatingInfo?: SeatingInfo | null;
 }
 
 export default function RSVPClient({
@@ -81,6 +87,7 @@ export default function RSVPClient({
   rsvpContent: rsvpContentProp,
   giftingInfo,
   backgroundUrl,
+  seatingInfo,
 }: RSVPClientProps) {
   // Merge provided content with shared defaults so old data still works
   const rc: RSVPContentConfig = {
@@ -221,6 +228,8 @@ export default function RSVPClient({
               </Link>
             </div>
           </div>
+          {/* Show the guest their table once seating is visible (attending only) */}
+          {!declined && seatingInfo && <SeatingBlock info={seatingInfo} styles={styles} />}
           {/* Show gifting info when attending, or when declined but showOnDecline is enabled */}
           {giftingInfo && (!declined || giftingInfo.showOnDecline) && <GiftingBlock info={giftingInfo} styles={styles} />}
         </div>
@@ -263,6 +272,7 @@ export default function RSVPClient({
                 ))}
               </div>
             )}
+            {guest.rsvp_status === 'attending' && seatingInfo && <SeatingBlock info={seatingInfo} styles={styles} />}
             {deadlineFormatted && (
               <p className={styles.deadlineBadge} style={{ marginBlockStart: 'var(--space-sm)' }}>
                 📅 RSVP by {deadlineFormatted}
@@ -485,6 +495,30 @@ export default function RSVPClient({
 }
 /* ── Gifting block — reused inside success and already-responded cards ── */
 type StylesMap = Record<string, string>;
+
+function SeatingBlock({ info, styles }: { info: SeatingInfo; styles: StylesMap }) {
+  return (
+    <>
+      <hr className={styles.seatingDivider} />
+      <div className={styles.seatingContent}>
+        <div className={styles.seatingIcon}>🪑</div>
+        <h3 className={styles.seatingHeading}>{info.sameTable ? 'Your Table' : 'Your Seats'}</h3>
+        {info.sameTable ? (
+          <p className={styles.seatingTable}>{info.sameTable}</p>
+        ) : (
+          <div className={styles.seatingList}>
+            {info.assignments.map((a, i) => (
+              <div key={i} className={styles.seatingRow}>
+                <span>{a.name}</span>
+                <span className={styles.seatingTableName}>{a.table}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
 
 function GiftingBlock({ info, styles }: { info: { heading: string; message: string; paymentLink: string }; styles: StylesMap }) {
   return (

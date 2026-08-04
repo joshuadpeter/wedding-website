@@ -6,7 +6,7 @@ import styles from './seating.module.css';
 export default async function SeatingPage() {
   const supabase = await createClient();
 
-  const [tablesRes, guestsRes, assignmentsRes] = await Promise.all([
+  const [tablesRes, guestsRes, assignmentsRes, visibilityRes] = await Promise.all([
     supabase.from('seating_tables').select('id, name, capacity, sort_order').order('sort_order').order('created_at'),
     // Load ALL active guests (not just attending) so the board can flag people who
     // declined or haven't responded — avoids seating someone who won't attend.
@@ -16,7 +16,10 @@ export default async function SeatingPage() {
       .eq('is_active', true)
       .order('last_name'),
     supabase.from('seat_assignments').select('table_id, guest_id, guest_member_id'),
+    supabase.from('wedding_info').select('content').eq('section', 'seating_visible').maybeSingle(),
   ]);
+
+  const seatingVisible = visibilityRes.data?.content === 'true';
 
   const tables: SeatTable[] = (tablesRes.data || []).map(t => ({
     id: t.id, name: t.name, capacity: t.capacity,
@@ -62,7 +65,7 @@ export default async function SeatingPage() {
           Drag a guest — or a whole party — onto a table. On a phone, tap a guest then a table.
         </p>
       </div>
-      <SeatingManager initialTables={tables} people={people} />
+      <SeatingManager initialTables={tables} people={people} initialSeatingVisible={seatingVisible} />
     </div>
   );
 }

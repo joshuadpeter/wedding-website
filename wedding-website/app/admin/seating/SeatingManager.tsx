@@ -1,9 +1,10 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
   createTable, updateTable, deleteTable, reorderTables, assignSeat, unassignSeat,
-  type PersonType,
+  setSeatingVisibility, type PersonType,
 } from './actions';
 import type { RsvpStatus } from '@/lib/seating-status';
 import styles from './seating.module.css';
@@ -29,12 +30,15 @@ const PALETTE = [
 export default function SeatingManager({
   initialTables,
   people: initialPeople,
+  initialSeatingVisible = false,
 }: {
   initialTables: SeatTable[];
   people: SeatPerson[];
+  initialSeatingVisible?: boolean;
 }) {
   const [tables, setTables] = useState<SeatTable[]>(initialTables);
   const [people, setPeople] = useState<SeatPerson[]>(initialPeople);
+  const [seatingVisible, setSeatingVisibleState] = useState(initialSeatingVisible);
 
   const [search, setSearch] = useState('');
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -256,6 +260,14 @@ export default function SeatingManager({
     URL.revokeObjectURL(url);
   };
 
+  /* ── Guest visibility toggle ── */
+  const handleToggleVisibility = async () => {
+    const next = !seatingVisible;
+    setSeatingVisibleState(next); // optimistic
+    const res = await setSeatingVisibility(next);
+    if (res?.error) { setSeatingVisibleState(!next); alert(res.error); }
+  };
+
   /* ── Venue QR ── */
   const handleVenueQr = async () => {
     const url = `${window.location.origin}/seating`;
@@ -288,7 +300,22 @@ export default function SeatingManager({
           {manageOpen ? 'Hide tables' : 'Manage tables'}
         </button>
         <button className={styles.toolBtn} onClick={handleExportCsv} disabled={people.length === 0}>⬇ Export CSV</button>
+        <Link href="/seating-chart" target="_blank" className={styles.toolBtn}>🖨 Print chart</Link>
         <button className={styles.toolBtn} onClick={handleVenueQr}>🔗 Venue QR</button>
+        <div className={`${styles.visToggle} ${seatingVisible ? styles.visToggleOn : ''}`}>
+          <span className={styles.visLabel}>Guests can see seats</span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={seatingVisible}
+            className={styles.switch}
+            onClick={handleToggleVisibility}
+            title="When on, guests see their table on the RSVP confirmation page"
+          >
+            <span className={styles.switchKnob} />
+          </button>
+          <span className={styles.visState}>{seatingVisible ? 'On' : 'Off'}</span>
+        </div>
       </div>
 
       {/* ── Manage tables (collapsible) ── */}
