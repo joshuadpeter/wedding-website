@@ -302,14 +302,20 @@ export default function SeatingManager({
         <button className={styles.toolBtn} onClick={handleExportCsv} disabled={people.length === 0}>⬇ Export CSV</button>
         <Link href="/seating-chart" target="_blank" className={styles.toolBtn}>🖨 Print chart</Link>
         <button className={styles.toolBtn} onClick={handleVenueQr}>🔗 Venue QR</button>
-        <button
-          className={`${styles.toolBtn} ${seatingVisible ? styles.toolBtnOn : ''}`}
-          onClick={handleToggleVisibility}
-          title="When on, guests see their table on the RSVP confirmation page"
-          aria-pressed={seatingVisible}
-        >
-          {seatingVisible ? '👁 Guests can see seats' : '🙈 Seats hidden'}
-        </button>
+        <div className={`${styles.visToggle} ${seatingVisible ? styles.visToggleOn : ''}`}>
+          <span className={styles.visLabel}>Guests can see seats</span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={seatingVisible}
+            className={styles.switch}
+            onClick={handleToggleVisibility}
+            title="When on, guests see their table on the RSVP confirmation page"
+          >
+            <span className={styles.switchKnob} />
+          </button>
+          <span className={styles.visState}>{seatingVisible ? 'On' : 'Off'}</span>
+        </div>
       </div>
 
       {/* ── Manage tables (collapsible) ── */}
