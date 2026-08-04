@@ -56,6 +56,9 @@ export default async function SettingsPage() {
     description: "Dinner, toasts, cake, and dancing — let's celebrate the night away!"
   });
 
+  // Branding (accent colour + favicon)
+  const themeSettings = parseJsonContent(infoData.theme?.content, { accent: '', faviconUrl: '' });
+
   // Parse a JSON section with typed defaults (shared merge helper)
   const parseSection = <T extends object>(section: string, defaults: T): T =>
     parseJsonSection(infoData[section]?.content, defaults);
@@ -94,6 +97,8 @@ export default async function SettingsPage() {
             partner1Name: infoData.couple?.title || '',
             partner2Name: infoData.couple?.content || '',
             heroLabel: infoData.hero_label?.content || '',
+            themeAccent: themeSettings.accent,
+            themeFaviconUrl: themeSettings.faviconUrl,
             weddingDate: infoData.wedding_date?.title || '',
             weddingTimezone: infoData.wedding_timezone?.content || DEFAULT_TIMEZONE,
             ceremonyTime: ceremonyData.time,

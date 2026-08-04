@@ -56,6 +56,16 @@ export async function saveHomepageSettings(prevState: SettingsActionState, formD
       updated_at: now,
     },
     {
+      section: 'theme',
+      title: 'Theme',
+      // Accent colour + favicon. Blank accent → the built-in theme is used.
+      content: JSON.stringify({
+        accent: ((formData.get('themeAccent') as string) || '').trim(),
+        faviconUrl: ((formData.get('themeFaviconUrl') as string) || '').trim(),
+      }),
+      updated_at: now,
+    },
+    {
       section: 'wedding_date',
       title: formData.get('weddingDate') as string,
       content: formData.get('ceremonyTime') as string,
