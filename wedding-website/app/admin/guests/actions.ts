@@ -215,13 +215,14 @@ export async function updateGuest(
   return { success: true };
 }
 
-export async function deleteGuest(id: string) {
+export async function deleteGuest(id: string): Promise<GuestActionState> {
   const { supabase } = await requireAuth();
   const { error } = await supabase.from('guests').delete().eq('id', id);
   if (error) {
-    throw new Error(`Failed to delete guest: ${error.message}`);
+    return { error: `Failed to delete guest: ${error.message}` };
   }
   revalidatePath('/admin', 'layout');
+  return { success: true };
 }
 
 export async function importGuests(guestsToImport: {

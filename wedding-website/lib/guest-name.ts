@@ -3,17 +3,14 @@ import type { Database } from '@/lib/database.types';
 type GuestRow = Database['public']['Tables']['guests']['Row'];
 type MemberRow = Database['public']['Tables']['guest_members']['Row'];
 
-const MAX_NAMES_SHOWN = 4;
-
 /**
- * Builds the guest name string for the invite.
+ * Builds the guest name string for the invite: the main guest + second guest's
+ * first names, then "+N" for everyone else in the party.
  *
- * Solo: "Alex Smith"
- * 2 named: "Alex & Jordan"
- * 3 named: "Alex, Jordan & Sam"
- * 4 named: "Alex, Jordan, Sam & Riley"
- * 5+ named: "Alex, Jordan, Sam & 2 others"
- * Mixed (named + unnamed): "Alex Smith & Guest" / "Alex, Jordan & 1 Guest"
+ * Solo:             "Alex Smith"
+ * 2 people:         "Alex & Jordan"
+ * 3+ people:        "Alex & Jordan +1", "Alex & Jordan +2", …
+ * Only one known:   "Alex +3"  (rest unnamed)
  *
  * Pure function (no DB / framework deps) so it can be unit-tested directly.
  */
@@ -21,40 +18,24 @@ export function buildGuestNameString(
   guest: Pick<GuestRow, 'first_name' | 'last_name' | 'party_size'>,
   members: Pick<MemberRow, 'first_name'>[]
 ): string {
-  const primaryName = `${guest.first_name} ${guest.last_name}`.trim();
+  const primaryFullName = `${guest.first_name} ${guest.last_name}`.trim();
 
-  if (guest.party_size <= 1 && members.length === 0) {
-    return primaryName;
-  }
-
-  // Collect all names: primary + named members
+  // First names we actually know: primary + named members (blanks ignored).
   const namedMembers = members
     .filter(m => m.first_name?.trim())
     .map(m => m.first_name!.trim());
-
   const allNames = [guest.first_name, ...namedMembers];
-  const totalPartySize = guest.party_size;
-  const unnamedCount = Math.max(0, totalPartySize - 1 - namedMembers.length);
 
-  if (allNames.length <= MAX_NAMES_SHOWN && unnamedCount === 0) {
-    // All fit: "A, B & C"
-    if (allNames.length === 1) return primaryName;
-    if (allNames.length === 2) return `${allNames[0]} & ${allNames[1]}`;
-    const last = allNames.pop()!;
-    return `${allNames.join(', ')} & ${last}`;
-  }
+  // Guard against inconsistent data where named members exceed party_size.
+  const totalPeople = Math.max(guest.party_size, allNames.length);
 
-  if (allNames.length > MAX_NAMES_SHOWN) {
-    // Too many named: "A, B, C & N others"
-    const shown = allNames.slice(0, MAX_NAMES_SHOWN - 1);
-    const remaining = allNames.length - shown.length + unnamedCount;
-    return `${shown.join(', ')} & ${remaining} others`;
-  }
+  // Effectively one person → full name.
+  if (totalPeople <= 1) return primaryFullName;
 
-  // Has unnamed guests: "Alex Smith & Guest" or "Alex, Jordan & 2 Guests"
-  const guestWord = unnamedCount === 1 ? 'Guest' : 'Guests';
-  if (allNames.length === 1) {
-    return `${primaryName} & ${unnamedCount} ${guestWord}`;
-  }
-  return `${allNames.join(', ')} & ${unnamedCount} ${guestWord}`;
+  // Show up to two first names, then "+N" for the rest of the party.
+  const shown = allNames.slice(0, 2);
+  const namesStr = shown.length === 2 ? `${shown[0]} & ${shown[1]}` : shown[0];
+  const overflow = totalPeople - shown.length;
+
+  return overflow > 0 ? `${namesStr} +${overflow}` : namesStr;
 }

@@ -20,6 +20,8 @@ interface SettingsData {
   partner1Name: string;
   partner2Name: string;
   heroLabel: string;
+  themeAccent: string;
+  themeFaviconUrl: string;
   weddingDate: string;
   weddingTimezone: string;
   ceremonyTime: string;
@@ -142,6 +144,22 @@ export default function SettingsForm({ initialData }: { initialData: SettingsDat
   const [photoUploading, setPhotoUploading] = useState(false);
   const [photoUrl, setPhotoUrl] = useState(initialData.storyPhotoUrl || '');
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // ── Branding (accent color + favicon) ──
+  const [customAccent, setCustomAccent] = useState(!!initialData.themeAccent);
+  const [themeAccent, setThemeAccent] = useState(initialData.themeAccent || '#B5A372');
+  const [faviconUrl, setFaviconUrl] = useState(initialData.themeFaviconUrl || '');
+  const [faviconUploading, setFaviconUploading] = useState(false);
+  const handleFaviconChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setFaviconUploading(true);
+    try {
+      const url = await uploadImage(file);
+      if (url) setFaviconUrl(url); else alert('Upload failed.');
+    } catch { alert('Upload failed. Please try again.'); }
+    finally { setFaviconUploading(false); }
+  };
   const [scheduleEvents, setScheduleEvents] = useState<ScheduleEvent[]>(initialData.scheduleEvents);
   const [giftingVisible, setGiftingVisible] = useState(initialData.giftingVisible);
   const [giftingShowOnDecline, setGiftingShowOnDecline] = useState(initialData.giftingShowOnDecline);
@@ -338,6 +356,65 @@ export default function SettingsForm({ initialData }: { initialData: SettingsDat
                 <input type="text" id="heroLabel" name="heroLabel" defaultValue={initialData.heroLabel} placeholder="e.g. Together with their families" />
                 <span className={styles.sectionHint}>Small line shown above your names in the hero. Leave blank to hide it.</span>
               </div>
+            </div>
+
+            {/* Branding */}
+            <div className={styles.sectionGroup}>
+              <h2 className={styles.sectionTitle}>Branding</h2>
+              <p className={styles.sectionHint}>Personalise the accent colour and browser-tab icon.</p>
+
+              <div className={styles.inputGroup} style={{ marginBottom: '0.75rem' }}>
+                <label className={styles.checkboxLabel} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <input type="checkbox" checked={customAccent} onChange={e => setCustomAccent(e.target.checked)} />
+                  <span>Use a custom accent colour</span>
+                </label>
+                <span className={styles.sectionHint}>Off keeps the built-in dusty-blue theme.</span>
+              </div>
+              {customAccent && (
+                <div className={styles.inputGroup} style={{ marginBottom: '1rem' }}>
+                  <label htmlFor="themeAccentPicker">Accent Colour</label>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                    <input
+                      type="color"
+                      id="themeAccentPicker"
+                      value={themeAccent}
+                      onChange={e => setThemeAccent(e.target.value)}
+                      style={{ width: 48, height: 34, padding: 0, border: 'none', background: 'none', cursor: 'pointer' }}
+                    />
+                    <input
+                      type="text"
+                      value={themeAccent}
+                      onChange={e => setThemeAccent(e.target.value)}
+                      placeholder="#B5A372"
+                      style={{ maxWidth: 140 }}
+                    />
+                  </div>
+                  <span className={styles.sectionHint}>Used for buttons, links, and highlights across the site.</span>
+                </div>
+              )}
+              {/* Submitted value: empty when custom accent is off → falls back to the default theme. */}
+              <input type="hidden" name="themeAccent" value={customAccent ? themeAccent : ''} />
+
+              <div className={styles.inputGroup}>
+                <label>Favicon (browser-tab icon)</label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                  {faviconUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={faviconUrl} alt="Favicon preview" width={32} height={32} style={{ borderRadius: 6, border: '1px solid #e5e7eb' }} />
+                  )}
+                  <input type="file" accept="image/png,image/x-icon,image/svg+xml,image/jpeg,image/webp" onChange={handleFaviconChange} />
+                  {faviconUploading && <span className={styles.sectionHint}>Uploading…</span>}
+                  {faviconUrl && !faviconUploading && (
+                    <button
+                      type="button"
+                      onClick={() => setFaviconUrl('')}
+                      style={{ padding: '0.35rem 0.75rem', border: '1px solid #d1d5db', borderRadius: 6, background: 'white', cursor: 'pointer', fontSize: '0.85rem' }}
+                    >Remove</button>
+                  )}
+                </div>
+                <span className={styles.sectionHint}>Square PNG works best (e.g. 512×512). Leave empty to use the built-in icon.</span>
+              </div>
+              <input type="hidden" name="themeFaviconUrl" value={faviconUrl} />
             </div>
 
             {/* Wedding Date */}

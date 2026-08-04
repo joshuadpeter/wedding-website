@@ -340,7 +340,7 @@
 - [ ] Unify server-action error contract (`deleteGuest`/`deleteVendor` throw vs. others return `{ error }`)
 - [ ] Split the large manager components (`GuestManager` ~1366 LOC, `SettingsForm` ~1090, `VendorManager` ~869)
 - [ ] Move to a nonce-based CSP `script-src` (currently allows `'unsafe-inline'` for Next hydration)
-- [ ] Expose site theme (accent color, fonts) + favicon as settings for a fully white-label product
+- [x] Expose **accent colour + favicon** as settings (admin → Settings → Branding); accent injected on `<html>` with derived dark/light shades, favicon via `generateMetadata`. Values validated in `lib/theme.ts`. _Fonts still hard-coded via `next/font` — a larger follow-up._
 - [ ] Reconsider the render-blocking Google Fonts `@import` in 3 CSS modules (loads the font-picker fonts; needs care to avoid visual regressions)
 
 ### Future Considerations
