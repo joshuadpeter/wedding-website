@@ -218,7 +218,9 @@
 - [x] Single source of truth for section defaults (`lib/settings-defaults.ts`) + one parse helper (`lib/wedding-info.ts`)
 - [x] `papaparse` → dynamic import; remove unused `html2pdf.js` + `jimp`
 - [x] Add public `app/error.tsx` boundary
-- [ ] _Deferred (documented):_ unify server-action error contract; split large manager components; `supabase gen types` for `database.types.ts` drift
+- [x] Unify server-action error contract (`deleteGuest`/`deleteVendor` now return `{ error }` like the others) — _done_
+- [x] Fix `database.types.ts` drift vs. `schema.sql` — _done (see Tech-Debt Follow-ups)_
+- [ ] _Deferred:_ split large manager components (`GuestManager`/`SettingsForm`/`VendorManager`); nonce-based CSP
 
 ### De-brand for Resale + Docs ✅
 - [x] `generateMetadata()` builds SEO/OG from settings (`lib/wedding-meta.ts`); same for invite-not-found + vendor run-sheet PDF
@@ -337,11 +339,16 @@
 
 ### Tech-Debt Follow-ups (from Phase 7.5 review — deferred, not blocking)
 - [x] Fix `lib/database.types.ts` drift vs. `schema.sql` — removed phantom `guests.rsvp_deadline`, corrected `access_logs` (`guest_id` → `invite_token`, `ip_address` non-null), added `admin_users.role`. Reconciled by hand (no CLI creds available); added a header note on regenerating with `supabase gen types` when linked
-- [ ] Unify server-action error contract (`deleteGuest`/`deleteVendor` throw vs. others return `{ error }`)
+- [x] Unify server-action error contract — `deleteGuest`/`deleteVendor` now return `{ error }`/`{ success }` like the others; callers check `res?.error`
 - [ ] Split the large manager components (`GuestManager` ~1366 LOC, `SettingsForm` ~1090, `VendorManager` ~869)
 - [ ] Move to a nonce-based CSP `script-src` (currently allows `'unsafe-inline'` for Next hydration)
 - [x] Expose **accent colour + favicon** as settings (admin → Settings → Branding); accent injected on `<html>` with derived dark/light shades, favicon via `generateMetadata`. Values validated in `lib/theme.ts`. _Fonts still hard-coded via `next/font` — a larger follow-up._
 - [ ] Reconsider the render-blocking Google Fonts `@import` in 3 CSS modules (loads the font-picker fonts; needs care to avoid visual regressions)
+
+### Content / UX tweaks (post-Phase 8)
+- [x] Hero label is now an optional `hero_label` setting (blank hides it); hero "&" recoloured gold → silver to match the date
+- [x] Invite `{guest_name}` format → "main & second +N" (e.g. `Alex & Jordan +2`), replacing the "3 names then & N others" style (`lib/guest-name.ts`, unit-tested)
+- [x] Branding settings (accent colour + favicon) — see Tech-Debt Follow-ups above
 
 ### Future Considerations
 - [ ] **Travel & Accommodations** — Section with hotel and travel info

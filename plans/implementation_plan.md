@@ -421,7 +421,8 @@ Each layer is an **expandable row** in a list:
 - **Single source of truth** for JSON section defaults (`lib/settings-defaults.ts`) — previously copy-pasted across 4 files — and one parse helper (`lib/wedding-info.ts`).
   - 💡 **Concept — DRY defaults:** duplicated default objects silently drift apart; centralizing them means a copy change can't disagree with a read.
 - `papaparse` converted to a dynamic `import()` (out of the initial bundle); removed unused deps `html2pdf.js` + `jimp` (pruned ~1,143 lockfile lines); added a public `app/error.tsx` boundary.
-- **Deliberately deferred** (documented, not silently skipped): unifying the server-action error contract, splitting the large manager components, and running `supabase gen types` to fix `database.types.ts` drift. Each carries risk disproportionate to reward right now.
+- **Since resolved** (were deferred here): unified the server-action error contract (`deleteGuest`/`deleteVendor` return `{ error }`), and fixed the `database.types.ts` drift by hand against `schema.sql` (no CLI creds for `supabase gen types`). Also shipped **accent-colour + favicon** as `theme` settings.
+- **Still deliberately deferred** (documented, not silently skipped): splitting the large manager components, and moving to a nonce-based CSP. Each carries risk disproportionate to reward right now.
   - 💡 **Concept — judgment over checklist:** a "cleanup" that's lateral churn (or risky to verify) on a live production app is worth deferring with a written rationale rather than doing for completeness.
 
 #### E. De-brand for Resale + Documentation ✅
