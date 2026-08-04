@@ -336,7 +336,7 @@
 - [ ] _(New couple only)_ Optionally run `supabase/seed.sql` for starter content — safe (`ON CONFLICT DO NOTHING`)
 
 ### Tech-Debt Follow-ups (from Phase 7.5 review — deferred, not blocking)
-- [ ] Regenerate `lib/database.types.ts` with `supabase gen types typescript` to fix drift vs. `schema.sql` (phantom `guests.rsvp_deadline`, `access_logs` key mismatch, missing `admin_users.role`)
+- [x] Fix `lib/database.types.ts` drift vs. `schema.sql` — removed phantom `guests.rsvp_deadline`, corrected `access_logs` (`guest_id` → `invite_token`, `ip_address` non-null), added `admin_users.role`. Reconciled by hand (no CLI creds available); added a header note on regenerating with `supabase gen types` when linked
 - [ ] Unify server-action error contract (`deleteGuest`/`deleteVendor` throw vs. others return `{ error }`)
 - [ ] Split the large manager components (`GuestManager` ~1366 LOC, `SettingsForm` ~1090, `VendorManager` ~869)
 - [ ] Move to a nonce-based CSP `script-src` (currently allows `'unsafe-inline'` for Next hydration)

@@ -1,3 +1,9 @@
+// Hand-maintained to mirror `supabase/schema.sql`. When you have Supabase CLI
+// access, prefer regenerating wholesale:
+//   supabase gen types typescript --project-id <ref> > lib/database.types.ts
+// (or --db-url <postgres-connection-string>). Keep this file in sync with the
+// schema — verify.sql only checks the DB, not these types.
+
 export type Json =
   | string
   | number
@@ -32,7 +38,6 @@ export interface Database {
           ceremony_invited: boolean
           printed_invite: boolean
           tag: string | null
-          rsvp_deadline: string | null
           is_active: boolean | null
           created_at: string
         }
@@ -58,7 +63,6 @@ export interface Database {
           ceremony_invited?: boolean
           printed_invite?: boolean
           tag?: string | null
-          rsvp_deadline?: string | null
           is_active?: boolean | null
           created_at?: string
         }
@@ -84,7 +88,6 @@ export interface Database {
           ceremony_invited?: boolean
           printed_invite?: boolean
           tag?: string | null
-          rsvp_deadline?: string | null
           is_active?: boolean | null
           created_at?: string
         }
@@ -93,38 +96,41 @@ export interface Database {
         Row: {
           id: string
           email: string
+          role: string
           created_at: string
         }
         Insert: {
           id: string
           email: string
+          role?: string
           created_at?: string
         }
         Update: {
           id?: string
           email?: string
+          role?: string
           created_at?: string
         }
       }
       access_logs: {
         Row: {
           id: string
-          guest_id: string | null
-          ip_address: string | null
+          invite_token: string | null
+          ip_address: string
           user_agent: string | null
           accessed_at: string
         }
         Insert: {
           id?: string
-          guest_id?: string | null
-          ip_address?: string | null
+          invite_token?: string | null
+          ip_address: string
           user_agent?: string | null
           accessed_at?: string
         }
         Update: {
           id?: string
-          guest_id?: string | null
-          ip_address?: string | null
+          invite_token?: string | null
+          ip_address?: string
           user_agent?: string | null
           accessed_at?: string
         }
