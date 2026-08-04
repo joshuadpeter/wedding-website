@@ -104,6 +104,19 @@ const NAV_ITEMS: { id: SettingsView; icon: string; label: string }[] = [
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 
+// Shared save bar — module-scope so it isn't recreated on every render.
+function SaveBar({ state, showSuccess, isPending, label }: { state: SettingsActionState; showSuccess: boolean; isPending: boolean; label: string }) {
+  return (
+    <div className={styles.actions}>
+      {state?.error && <span className={styles.errorMessage}>✗ {state.error}</span>}
+      {showSuccess && <span className={styles.successMessage}>✓ Settings saved successfully</span>}
+      <button type="submit" className={styles.saveButton} disabled={isPending}>
+        {isPending ? 'Saving...' : label}
+      </button>
+    </div>
+  );
+}
+
 export default function SettingsForm({ initialData }: { initialData: SettingsData }) {
   const [activeView, setActiveView] = useState<SettingsView>('homepage');
 
@@ -282,16 +295,6 @@ export default function SettingsForm({ initialData }: { initialData: SettingsDat
     setGalleryPhotos(prev => prev.map((p, i) => i === index ? { ...p, caption } : p));
   };
 
-  // ── Shared Save Bar component ──
-  const SaveBar = ({ state, showSuccess, isPending, label }: { state: SettingsActionState; showSuccess: boolean; isPending: boolean; label: string }) => (
-    <div className={styles.actions}>
-      {state?.error && <span className={styles.errorMessage}>✗ {state.error}</span>}
-      {showSuccess && <span className={styles.successMessage}>✓ Settings saved successfully</span>}
-      <button type="submit" className={styles.saveButton} disabled={isPending}>
-        {isPending ? 'Saving...' : label}
-      </button>
-    </div>
-  );
 
   return (
     <div className={styles.settingsLayout}>
