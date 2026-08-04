@@ -233,12 +233,36 @@ export async function importGuests(guestsToImport: {
   printedInvite?: boolean;
   tag?: string;
   rsvpDeadline?: string;
+  table?: string;
   members?: { firstName: string; lastName: string }[];
 }[]) {
   const { supabase } = await requireAuth();
 
   let importedCount = 0;
   const errors: string[] = [];
+
+  // Seating (Phase 8): resolve a table name to its id, creating it on first use.
+  // Cached across the import so repeated names reuse one table. Best-effort — if
+  // the seating tables don't exist yet, seating is skipped and guests still import.
+  const tableCache = new Map<string, string>();
+  {
+    const { data: existing } = await supabase.from('seating_tables').select('id, name');
+    for (const t of existing || []) tableCache.set(t.name.trim().toLowerCase(), t.id);
+  }
+  const resolveTableId = async (rawName: string): Promise<string | null> => {
+    const name = rawName.trim();
+    if (!name) return null;
+    const cached = tableCache.get(name.toLowerCase());
+    if (cached) return cached;
+    const { data, error } = await supabase
+      .from('seating_tables')
+      .insert({ name })
+      .select('id')
+      .single();
+    if (error || !data) return null;
+    tableCache.set(name.toLowerCase(), data.id);
+    return data.id;
+  };
 
   for (const g of guestsToImport) {
     // Convert rsvp deadline to end-of-day timestamp
@@ -275,6 +299,7 @@ export async function importGuests(guestsToImport: {
     importedCount++;
 
     // Insert named party members
+    let insertedMemberIds: string[] = [];
     const validMembers = (g.members ?? []).filter(m => m.firstName.trim());
     if (validMembers.length > 0) {
       const memberRows: MemberInsert[] = validMembers.map((m, i) => ({
@@ -284,9 +309,30 @@ export async function importGuests(guestsToImport: {
         sort_order: i,
         is_active: true,
       }));
-      const { error: memberError } = await supabase.from('guest_members').insert(memberRows);
+      const { data: memberData, error: memberError } = await supabase
+        .from('guest_members')
+        .insert(memberRows)
+        .select('id');
       if (memberError) {
         errors.push(`${g.firstName} ${g.lastName} members: ${memberError.message}`);
+      } else {
+        insertedMemberIds = (memberData || []).map(m => m.id);
+      }
+    }
+
+    // Seat the whole party at the named table (capacity not enforced on import —
+    // fine-tune splits later on the board).
+    if (g.table?.trim()) {
+      const tableId = await resolveTableId(g.table);
+      if (!tableId) {
+        errors.push(`${g.firstName} ${g.lastName}: could not assign table "${g.table.trim()}".`);
+      } else {
+        const seatRows = [
+          { table_id: tableId, guest_id: inserted.id },
+          ...insertedMemberIds.map(id => ({ table_id: tableId, guest_member_id: id })),
+        ];
+        const { error: seatError } = await supabase.from('seat_assignments').insert(seatRows);
+        if (seatError) errors.push(`${g.firstName} ${g.lastName} seating: ${seatError.message}`);
       }
     }
   }

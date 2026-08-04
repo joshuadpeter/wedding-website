@@ -19,6 +19,7 @@ interface ScheduleEvent {
 interface SettingsData {
   partner1Name: string;
   partner2Name: string;
+  heroLabel: string;
   weddingDate: string;
   weddingTimezone: string;
   ceremonyTime: string;
@@ -102,6 +103,19 @@ const NAV_ITEMS: { id: SettingsView; icon: string; label: string }[] = [
 ];
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+
+// Shared save bar — module-scope so it isn't recreated on every render.
+function SaveBar({ state, showSuccess, isPending, label }: { state: SettingsActionState; showSuccess: boolean; isPending: boolean; label: string }) {
+  return (
+    <div className={styles.actions}>
+      {state?.error && <span className={styles.errorMessage}>✗ {state.error}</span>}
+      {showSuccess && <span className={styles.successMessage}>✓ Settings saved successfully</span>}
+      <button type="submit" className={styles.saveButton} disabled={isPending}>
+        {isPending ? 'Saving...' : label}
+      </button>
+    </div>
+  );
+}
 
 export default function SettingsForm({ initialData }: { initialData: SettingsData }) {
   const [activeView, setActiveView] = useState<SettingsView>('homepage');
@@ -281,16 +295,6 @@ export default function SettingsForm({ initialData }: { initialData: SettingsDat
     setGalleryPhotos(prev => prev.map((p, i) => i === index ? { ...p, caption } : p));
   };
 
-  // ── Shared Save Bar component ──
-  const SaveBar = ({ state, showSuccess, isPending, label }: { state: SettingsActionState; showSuccess: boolean; isPending: boolean; label: string }) => (
-    <div className={styles.actions}>
-      {state?.error && <span className={styles.errorMessage}>✗ {state.error}</span>}
-      {showSuccess && <span className={styles.successMessage}>✓ Settings saved successfully</span>}
-      <button type="submit" className={styles.saveButton} disabled={isPending}>
-        {isPending ? 'Saving...' : label}
-      </button>
-    </div>
-  );
 
   return (
     <div className={styles.settingsLayout}>
@@ -328,6 +332,11 @@ export default function SettingsForm({ initialData }: { initialData: SettingsDat
                   <label htmlFor="partner2Name">Partner 2 Name</label>
                   <input type="text" id="partner2Name" name="partner2Name" defaultValue={initialData.partner2Name} placeholder="e.g. Jordan" required />
                 </div>
+              </div>
+              <div className={styles.inputGroup}>
+                <label htmlFor="heroLabel">Hero Label (Optional)</label>
+                <input type="text" id="heroLabel" name="heroLabel" defaultValue={initialData.heroLabel} placeholder="e.g. Together with their families" />
+                <span className={styles.sectionHint}>Small line shown above your names in the hero. Leave blank to hide it.</span>
               </div>
             </div>
 

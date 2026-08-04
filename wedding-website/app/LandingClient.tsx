@@ -83,6 +83,7 @@ export default function LandingClient({
   // ── Extract dynamic content from wedding_info ────────────
   const partner1 = infoData.couple?.title || "Partner One";
   const partner2 = infoData.couple?.content || "Partner Two";
+  const heroLabel = infoData.hero_label?.content || ""; // hidden when blank
   const weddingDateStr = infoData.wedding_date?.title || "";
   const ceremonyTimeFromDate = infoData.wedding_date?.content || "4:00 PM";
 
@@ -235,7 +236,7 @@ export default function LandingClient({
       <section id="hero" className={`${styles.hero} ${heroVisible ? styles.visible : ""}`} ref={heroRef}>
         <div className={styles.heroOverlay} aria-hidden="true" />
         <div className={styles.heroContent}>
-          <p className={styles.heroLabel}>Together with their families</p>
+          {heroLabel && <p className={styles.heroLabel}>{heroLabel}</p>}
           <h1 className={styles.heroTitle}>
             <span className={styles.heroName}>{partner1}</span>
             <span className={styles.heroAmpersand}>&</span>

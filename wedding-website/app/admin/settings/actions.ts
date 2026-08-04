@@ -48,6 +48,14 @@ export async function saveHomepageSettings(prevState: SettingsActionState, formD
       updated_at: now,
     },
     {
+      section: 'hero_label',
+      title: 'Hero Label',
+      // Small line above the names in the hero (e.g. "Together with their
+      // families"). Blank hides it entirely.
+      content: ((formData.get('heroLabel') as string) || '').trim(),
+      updated_at: now,
+    },
+    {
       section: 'wedding_date',
       title: formData.get('weddingDate') as string,
       content: formData.get('ceremonyTime') as string,

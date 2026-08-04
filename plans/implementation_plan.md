@@ -591,7 +591,7 @@ wedding-website/
 | **Phase 6** | ✅ Done | **Settings dropdown + Invite Editor v2 (dynamic text layers)** |
 | **Phase 7** | ✅ Done | **Vendor Management, RSVP Flow, Form Settings, PDF Run-Sheet** |
 | **Phase 7.5** | ✅ Done | **Security hardening, configurable time zone, quality cleanups, de-brand for resale + docs** |
-| **Phase 8** | 🔲 Next | **Seating Chart Management & Venue Entry QR Search** |
+| **Phase 8** | 🔄 In progress | **Seating** — schema + admin table management/per-person assignment done; public venue finder + personal-QR + export pending |
 | **Phase T** | 🔄 In progress | **Automated Testing Suite** — unit (35 ✅) + bootstrap (seed/verify) + security (✅ vs live) + CI done; E2E pending |
 | **Phase 9** | 🔲 Planned | **Final Polish — Cross-Browser QA & Lighthouse Audit** |
 | **🎯 Wedding** | **October 10, 2026** | **🎉** |

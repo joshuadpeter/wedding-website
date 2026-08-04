@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect, useActionState } from 'react';
 import { addGuest, deleteGuest, importGuests, updateGuest, type MemberInput } from './actions';
+import { assignSeat, unassignSeat } from '../seating/actions';
 import { computeGuestStats, StatsBar } from '../StatsBar';
 import styles from './guests.module.css';
 import type { Database } from '@/lib/database.types';
@@ -10,6 +11,10 @@ type GuestRow = Database['public']['Tables']['guests']['Row'];
 type MemberRow = Database['public']['Tables']['guest_members']['Row'];
 
 type GuestWithMembers = GuestRow & { guest_members: MemberRow[] };
+
+type SeatTable = { id: string; name: string; capacity: number };
+// Handler shared with the edit modal: assign/unassign a person to a table.
+type SeatAssignFn = (personType: 'guest' | 'member', personId: string, tableId: string | null) => void;
 
 // ─── Member Editor (shared by Add + Edit modals) ─────────────────────────────
 function MemberEditor({
@@ -169,9 +174,15 @@ function MemberSubRow({
 function EditModal({
   guest,
   onClose,
+  seatingTables,
+  seating,
+  onAssignSeat,
 }: {
   guest: GuestWithMembers;
   onClose: () => void;
+  seatingTables: SeatTable[];
+  seating: Record<string, string>;
+  onAssignSeat: SeatAssignFn;
 }) {
   const [firstName, setFirstName] = useState(guest.first_name);
   const [lastName, setLastName] = useState(guest.last_name);
@@ -325,6 +336,54 @@ function EditModal({
             <MemberEditor members={members} onChange={setMembers} />
           )}
 
+          {/* ── Seating (Phase 8) ───────────────────────── */}
+          <div className={styles.seatingSection}>
+            <h3 className={styles.rsvpSectionTitle}>Seating</h3>
+            {seatingTables.length === 0 ? (
+              <p className={styles.checkboxHint}>
+                No tables yet. Create tables on the Seating page, then assign seats here or on the board.
+              </p>
+            ) : (
+              <>
+                <p className={styles.checkboxHint}>Assign this guest and their party to tables. Saves immediately.</p>
+                {[
+                  { type: 'guest' as const, id: guest.id, label: `${firstName} ${lastName}`.trim(), primary: true },
+                  ...guest.guest_members.map(m => ({
+                    type: 'member' as const, id: m.id,
+                    label: `${m.first_name} ${m.last_name || ''}`.trim(), primary: false,
+                  })),
+                ].map(person => {
+                  const key = `${person.type}:${person.id}`;
+                  const current = seating[key] || '';
+                  return (
+                    <div key={key} className={styles.seatRow}>
+                      <span className={styles.seatPerson}>
+                        {person.label}
+                        {person.primary && <span className={styles.seatPrimaryTag}>primary</span>}
+                      </span>
+                      <select
+                        className={styles.seatSelect}
+                        value={current}
+                        onChange={e => onAssignSeat(person.type, person.id, e.target.value || null)}
+                      >
+                        <option value="">— Unassigned —</option>
+                        {seatingTables.map(t => {
+                          const occ = Object.values(seating).filter(v => v === t.id).length;
+                          const isFull = occ >= t.capacity && current !== t.id;
+                          return (
+                            <option key={t.id} value={t.id} disabled={isFull}>
+                              {t.name} ({occ}/{t.capacity}){isFull ? ' — full' : ''}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+                  );
+                })}
+              </>
+            )}
+          </div>
+
           {/* ── Admin RSVP Override ─────────────────────── */}
           <div className={styles.rsvpSection}>
             <h3 className={styles.rsvpSectionTitle}>RSVP Status (Admin Override)</h3>
@@ -386,7 +445,17 @@ function EditModal({
 }
 
 // ─── Main Component ────────────────────────────────────────────────────────────
-export default function GuestManager({ initialGuests, baseUrl }: { initialGuests: GuestWithMembers[], baseUrl: string }) {
+export default function GuestManager({
+  initialGuests,
+  baseUrl,
+  seatingTables = [],
+  initialSeating = {},
+}: {
+  initialGuests: GuestWithMembers[];
+  baseUrl: string;
+  seatingTables?: SeatTable[];
+  initialSeating?: Record<string, string>;
+}) {
   const [guests, setGuests] = useState(initialGuests);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingGuest, setEditingGuest] = useState<GuestWithMembers | null>(null);
@@ -395,6 +464,43 @@ export default function GuestManager({ initialGuests, baseUrl }: { initialGuests
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string>('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // Seating (Phase 8): personKey ("guest:<id>" | "member:<id>") → table_id.
+  const [seating, setSeating] = useState<Record<string, string>>(initialSeating);
+  const tableName = (id: string | undefined) => seatingTables.find(t => t.id === id)?.name;
+
+  // Assign/unassign a person, optimistic with revert-on-error. Persists via the
+  // shared seating server actions (same table used by the seating board).
+  const handleAssignSeat: SeatAssignFn = async (personType, personId, tableId) => {
+    const key = `${personType}:${personId}`;
+    const prev = seating[key];
+    setSeating(s => {
+      const next = { ...s };
+      if (tableId) next[key] = tableId; else delete next[key];
+      return next;
+    });
+    const res = tableId
+      ? await assignSeat(personType, personId, tableId)
+      : await unassignSeat(personType, personId);
+    if (res?.error) {
+      setSeating(s => {
+        const next = { ...s };
+        if (prev) next[key] = prev; else delete next[key];
+        return next;
+      });
+      alert(res.error);
+    }
+  };
+
+  // Party-level seating summary for a guest row: the distinct table names for the
+  // primary guest + their members. Returns null when nobody in the party is seated.
+  const seatingSummary = (guest: GuestWithMembers): string | null => {
+    const ids = [`guest:${guest.id}`, ...guest.guest_members.map(m => `member:${m.id}`)];
+    const names = Array.from(new Set(
+      ids.map(k => tableName(seating[k])).filter(Boolean) as string[]
+    )).sort();
+    return names.length ? names.join(', ') : null;
+  };
 
   // Invite preview state
   const [selectedGuestForInvite, setSelectedGuestForInvite] = useState<GuestWithMembers | null>(null);
@@ -477,6 +583,7 @@ export default function GuestManager({ initialGuests, baseUrl }: { initialGuests
       'Ceremony Invited': g.ceremony_invited ? 'Yes' : 'No',
       'Printed Invite': g.printed_invite ? 'Yes' : 'No',
       'Tag': g.tag || '',
+      'Table': seatingSummary(g) || '',
       'Status': g.rsvp_status,
       'Attending Count': g.attending_count || 0,
       'Message': g.message || '',
@@ -502,7 +609,7 @@ export default function GuestManager({ initialGuests, baseUrl }: { initialGuests
 
     const headers = [
       'first_name', 'last_name', 'email',
-      'party_size', 'ceremony_invited', 'printed_invite', 'tag', 'rsvp_deadline',
+      'party_size', 'ceremony_invited', 'printed_invite', 'tag', 'rsvp_deadline', 'table',
       ...memberHeaders,
     ];
 
@@ -510,12 +617,12 @@ export default function GuestManager({ initialGuests, baseUrl }: { initialGuests
     const examples = [
       [
         'Jane', 'Smith', 'jane@example.com',
-        '3', 'yes', 'no', 'Family', '2026-09-01',
+        '3', 'yes', 'no', 'Family', '2026-09-01', 'Table 1',
         'John', 'Smith', 'Mary', 'Smith', '', '', '', '', '', '', '', '', '', '', '', '',
       ],
       [
         'Alex', 'Johnson', 'alex@example.com',
-        '1', 'no', 'yes', 'Friend', '',
+        '1', 'no', 'yes', 'Friend', '', '',
         ...Array(MEMBER_SLOTS * 2).fill(''),
       ],
     ];
@@ -555,6 +662,7 @@ export default function GuestManager({ initialGuests, baseUrl }: { initialGuests
             const printedInvite = ['yes', 'true', '1'].includes(printedRaw.toString().toLowerCase().trim());
 
             const tag = (row.tag || row.Tag || '').toString().trim();
+            const table = (row.table || row.Table || row['Table'] || '').toString().trim();
 
             // Parse up to 8 named party member column pairs
             const members: { firstName: string; lastName: string }[] = [];
@@ -564,7 +672,7 @@ export default function GuestManager({ initialGuests, baseUrl }: { initialGuests
               if (mFirst) members.push({ firstName: mFirst, lastName: mLast });
             }
 
-            return { firstName, lastName, partySize, email, ceremonyInvited, printedInvite, tag, rsvpDeadline, members };
+            return { firstName, lastName, partySize, email, ceremonyInvited, printedInvite, tag, rsvpDeadline, table, members };
           }).filter((g) => g.firstName && g.lastName);
 
           if (parsedGuests.length === 0) {
@@ -1052,6 +1160,9 @@ export default function GuestManager({ initialGuests, baseUrl }: { initialGuests
                     {attendingSummary(guest) && (
                       <div className={styles.guestMemberSummary}>{attendingSummary(guest)}</div>
                     )}
+                    {seatingSummary(guest) && (
+                      <div className={styles.guestSeating}>🪑 {seatingSummary(guest)}</div>
+                    )}
                   </td>
                   <td>{guest.party_size}</td>
                   <td>
@@ -1238,6 +1349,9 @@ export default function GuestManager({ initialGuests, baseUrl }: { initialGuests
         <EditModal
           guest={editingGuest}
           onClose={() => setEditingGuest(null)}
+          seatingTables={seatingTables}
+          seating={seating}
+          onAssignSeat={handleAssignSeat}
         />
       )}
 

@@ -93,6 +93,7 @@ export default async function SettingsPage() {
           initialData={{
             partner1Name: infoData.couple?.title || '',
             partner2Name: infoData.couple?.content || '',
+            heroLabel: infoData.hero_label?.content || '',
             weddingDate: infoData.wedding_date?.title || '',
             weddingTimezone: infoData.wedding_timezone?.content || DEFAULT_TIMEZONE,
             ceremonyTime: ceremonyData.time,

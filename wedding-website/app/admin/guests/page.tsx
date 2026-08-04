@@ -32,6 +32,20 @@ export default async function GuestsPage() {
     guest_members: ((g as any).guest_members || []).filter((m: any) => m.is_active !== false),
   })) as any;
 
+  // Seating (Phase 8) — tables + per-person assignments. Degrades to empty if the
+  // §12 migration hasn't been applied yet, so the guest list still renders.
+  const [tablesRes, assignmentsRes] = await Promise.all([
+    supabase.from('seating_tables').select('id, name, capacity').order('sort_order').order('created_at'),
+    supabase.from('seat_assignments').select('table_id, guest_id, guest_member_id'),
+  ]);
+  const seatingTables = (tablesRes.data || []).map(t => ({ id: t.id, name: t.name, capacity: t.capacity }));
+  // personKey ("guest:<id>" | "member:<id>") → table_id
+  const initialSeating: Record<string, string> = {};
+  for (const a of assignmentsRes.data || []) {
+    if (a.guest_id) initialSeating[`guest:${a.guest_id}`] = a.table_id;
+    if (a.guest_member_id) initialSeating[`member:${a.guest_member_id}`] = a.table_id;
+  }
+
   // Get the base URL for QR code links.
   // Priority: explicit env var → Vercel auto-injected URL → localhost for local dev
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL
@@ -47,7 +61,12 @@ export default async function GuestsPage() {
         </div>
       </div>
 
-      <GuestManager initialGuests={guests || []} baseUrl={baseUrl} />
+      <GuestManager
+        initialGuests={guests || []}
+        baseUrl={baseUrl}
+        seatingTables={seatingTables}
+        initialSeating={initialSeating}
+      />
     </div>
   );
 }

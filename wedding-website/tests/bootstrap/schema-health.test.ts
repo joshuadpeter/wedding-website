@@ -30,9 +30,9 @@ describe('verify.sql schema health', () => {
     await client?.end();
   });
 
-  it('returns all 13 checks', (ctx) => {
+  it('returns all 19 checks', (ctx) => {
     if (!process.env.TEST_DATABASE_URL) return ctx.skip();
-    expect(rows.length).toBe(13);
+    expect(rows.length).toBe(19);
   });
 
   it('every check PASSes', (ctx) => {

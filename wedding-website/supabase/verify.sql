@@ -5,7 +5,8 @@
 -- Every row should read PASS ✅. Any FAIL ❌ tells you exactly what to fix.
 --
 -- Safe to run anytime. Covers tables, RLS, the security posture, indexes,
--- migration columns, constraints, the access-count function, and storage.
+-- migration columns, constraints, the access-count function, storage, and
+-- the Phase 8 seating tables.
 -- ============================================================
 
 with checks as (
@@ -102,6 +103,54 @@ with checks as (
   select 13, 'storage bucket "wedding-photos" exists and is public',
     exists (select 1 from storage.buckets where id = 'wedding-photos' and public = true),
     'public bucket'
+
+  union all  -- 14. service_role can reach the tables the server flows read/write
+  select 14, 'service_role has table access to guests/vendors/guest_members',
+    (select count(distinct table_name) from information_schema.role_table_grants
+       where table_schema = 'public' and grantee = 'service_role' and privilege_type = 'SELECT'
+         and table_name in ('guests','vendors','guest_members')) = 3,
+    'all 3 granted'
+
+  union all  -- 15. Phase 8 seating tables exist
+  select 15, 'Seating: seating_tables + seat_assignments exist',
+    (select count(*) from information_schema.tables
+       where table_schema = 'public'
+         and table_name in ('seating_tables','seat_assignments')) = 2,
+    'both exist'
+
+  union all  -- 16. RLS enabled on the seating tables
+  select 16, 'RLS enabled on seating_tables + seat_assignments',
+    (select coalesce(bool_and(rowsecurity), false) from pg_tables
+       where schemaname = 'public'
+         and tablename in ('seating_tables','seat_assignments')),
+    'all true'
+
+  union all  -- 17. SECURITY: seating tables must have NO anon access
+  select 17, 'SECURITY: no anon policy on seating_tables/seat_assignments',
+    not exists (select 1 from pg_policies
+       where schemaname = 'public'
+         and tablename in ('seating_tables','seat_assignments')
+         and 'anon' = any(roles)),
+    'no rows'
+
+  union all  -- 18. one_assignee CHECK + partial-unique indexes prevent double-seating
+  select 18, 'seat_assignments: one_assignee CHECK + uniq guest/member indexes',
+    exists (select 1 from pg_constraint c
+       join pg_class t on c.conrelid = t.oid
+       join pg_namespace n on t.relnamespace = n.oid
+       where n.nspname = 'public' and t.relname = 'seat_assignments'
+         and c.contype = 'c' and c.conname = 'one_assignee')
+    and (select count(*) from pg_indexes
+       where schemaname = 'public'
+         and indexname in ('uniq_seat_guest','uniq_seat_member','idx_seat_table')) = 3,
+    'check + 3 indexes'
+
+  union all  -- 19. service_role can reach the seating tables (public finder reads via it)
+  select 19, 'service_role has table access to seating_tables + seat_assignments',
+    (select count(distinct table_name) from information_schema.role_table_grants
+       where table_schema = 'public' and grantee = 'service_role' and privilege_type = 'SELECT'
+         and table_name in ('seating_tables','seat_assignments')) = 2,
+    'both granted'
 )
 select
   seq as "#",

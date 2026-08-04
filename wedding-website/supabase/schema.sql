@@ -236,3 +236,48 @@ CREATE INDEX IF NOT EXISTS idx_guest_members_guest_id ON public.guest_members (g
 -- Common admin filters / analytics on the guest list.
 CREATE INDEX IF NOT EXISTS idx_guests_rsvp_status ON public.guests (rsvp_status);
 CREATE INDEX IF NOT EXISTS idx_guests_is_active ON public.guests (is_active);
+
+-- ==========================================
+-- 12. Seating (Phase 8)
+-- ==========================================
+-- Per-person table assignments. A "person" is either a primary guest OR a named
+-- party member. Idempotent — safe to run as a migration on an existing database.
+
+CREATE TABLE IF NOT EXISTS public.seating_tables (
+    id          UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name        VARCHAR NOT NULL,
+    capacity    INT NOT NULL DEFAULT 8,
+    sort_order  INT DEFAULT 0,
+    created_at  TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.seat_assignments (
+    id              UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    table_id        UUID NOT NULL REFERENCES public.seating_tables(id) ON DELETE CASCADE,
+    guest_id        UUID REFERENCES public.guests(id) ON DELETE CASCADE,
+    guest_member_id UUID REFERENCES public.guest_members(id) ON DELETE CASCADE,
+    created_at      TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+    -- Exactly one of guest_id / guest_member_id must be set (polymorphic assignee).
+    CONSTRAINT one_assignee CHECK (
+        (guest_id IS NOT NULL AND guest_member_id IS NULL) OR
+        (guest_id IS NULL AND guest_member_id IS NOT NULL)
+    )
+);
+
+-- Each person can be seated at most once (partial unique indexes).
+CREATE UNIQUE INDEX IF NOT EXISTS uniq_seat_guest  ON public.seat_assignments (guest_id)        WHERE guest_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uniq_seat_member ON public.seat_assignments (guest_member_id) WHERE guest_member_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_seat_table ON public.seat_assignments (table_id);
+
+ALTER TABLE public.seating_tables   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.seat_assignments ENABLE ROW LEVEL SECURITY;
+
+-- Admin-only. The public seat finder reads via the service-role client server-side,
+-- so there is intentionally no anon policy here (matches the guest/vendor model).
+DROP POLICY IF EXISTS "Authenticated full access to seating_tables"   ON public.seating_tables;
+DROP POLICY IF EXISTS "Authenticated full access to seat_assignments" ON public.seat_assignments;
+CREATE POLICY "Authenticated full access to seating_tables"   ON public.seating_tables   FOR ALL TO authenticated USING (true);
+CREATE POLICY "Authenticated full access to seat_assignments" ON public.seat_assignments FOR ALL TO authenticated USING (true);
+
+GRANT ALL ON public.seating_tables   TO authenticated, service_role;
+GRANT ALL ON public.seat_assignments TO authenticated, service_role;
