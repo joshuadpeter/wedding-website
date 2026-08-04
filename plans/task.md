@@ -228,7 +228,7 @@
 - [x] `documentation/` folder: SETUP, ARCHITECTURE, CONFIGURATION, SECURITY, REBRANDING + index; replace boilerplate app README
 - [x] `supabase/seed.sql` for fresh installs (`ON CONFLICT DO NOTHING` — never overwrites live data)
 
-## Phase 8: Seating Chart & Venue Entry 🔄 (in progress)
+## Phase 8: Seating Chart & Venue Entry ✅
 
 > Table management for admins, and seamless seat finding for guests at the venue.
 > **Design decisions:** per-person assignments (primary guest + each party member); venue QR shows the **full** seating list.
@@ -249,6 +249,7 @@
 - [x] **Multi-select status filters** under "To be seated" — chips for Attending / No RSVP / Not attending (each with a live unseated count); any combination can be on, default Attending + No RSVP (declined off)
 - [x] Sidebar "Seating" link; de-branded the sidebar monogram (couple initials from settings, falls back to "Admin")
 - [x] Export seating chart as **CSV** (client-side; includes unassigned); "Venue QR" button (dynamic `qrcode`, print/download modal)
+- [x] **Printable traditional seating chart** — `/seating-chart` (admin-only, own auth check + chrome-free layout): couple names/date header, tables in an elegant serif grid, `break-inside: avoid` per table, `window.print()` → Save as PDF; linked from the board toolbar
 - [x] 💡 Design planned via an interactive HTML **mockup** before coding (drag-drop validated with real sample data)
 
 ### Admin: Seating in Guest Management ✅ (Note 1)
@@ -263,9 +264,9 @@
 - [x] `noindex, nofollow` via route `metadata.robots` (full guest names are public by the chosen model)
 - [x] Only names + table exposed — never email/phone/dietary/notes; empty state when seating not yet arranged
 
-### Guest: Individual Seat Finder (Personal QR) 🔲 — _remaining_
-- [ ] Show table assignment on the RSVP confirmation page after seating is finalised
-- [ ] Admin toggle to control when seating info becomes visible to guests
+### Guest: Individual Seat Finder (Personal QR) ✅
+- [x] Guest sees **their own table(s)** on the RSVP confirmation + already-responded screens (single "Your Table" when the party shares one, else a per-person list); only attending people shown
+- [x] Admin **visibility toggle** on the seating board (`seating_visible` setting) — seats stay hidden from guests until the chart is finalised; optimistic, persisted, revalidates the RSVP pages
 
 ## Phase T: Automated Testing Suite 🔄 (in progress)
 

@@ -8,6 +8,8 @@ needed.
 - **Admin board** — `/admin/seating`: a drag-and-drop chart of the whole room.
 - **In guest management** — `/admin/guests`: each guest's table shows on their row and is editable in the guest's edit panel; the CSV import/export carries a `table` column.
 - **Public seat finder** — `/seating`: a mobile-first, searchable directory for a venue-entrance QR code.
+- **Personal seat** — each guest sees their own table on their RSVP confirmation, once the admin makes seating visible.
+- **Printable chart** — `/seating-chart`: a traditional, print-to-PDF chart of every table and its guests.
 
 ---
 
@@ -59,9 +61,11 @@ A two-panel board that shows the whole room at once — no data entry beyond nam
 - Flags: `no RSVP` (amber) and `not attending` (red); attending people are unflagged.
 - If someone was seated and *later* declines or reverts to pending, it surfaces three ways: a warning tint on the **seat**, a `⚠ n` badge on the **table**, and a `⚠ n seated but not attending` note in the **toolbar**.
 
-**Export & QR** (toolbar)
+**Export, QR, print & visibility** (toolbar)
 - **Export CSV** — the current chart (Table, Guest, Type), including anyone unassigned.
 - **Venue QR** — generates a QR code to `/seating` for the entrance sign; downloadable as PNG.
+- **Print chart** — opens `/seating-chart`, the printable traditional chart (below).
+- **Seats hidden / Guests can see seats** — toggles whether guests see their own table on their RSVP confirmation. Off until you finalise the chart.
 
 ---
 
@@ -80,6 +84,27 @@ The guest CSV import/export includes a **`table`** column:
 - **Export** — writes each guest's current table (or `Table 3, 4` for a split party), so a round-trip preserves seating.
 
 ---
+
+## Personal seat (RSVP confirmation)
+
+Each guest sees their own table on their RSVP confirmation and "already responded"
+screens — but only after an admin turns on **"Guests can see seats"** on the board
+(the `seating_visible` setting). Until then it's hidden, so tentative seating is
+never revealed early. It shows a single **"Your Table"** when the whole attending
+party shares one table, otherwise a per-person list; only attending people appear.
+
+## Printable seating chart (`/seating-chart`)
+
+A traditional, print-ready chart of every table and its guests — reached from the
+board's **Print chart** button.
+
+- **Admin-only**: lives outside `/admin` for a clean, chrome-free page, so it runs
+  its own auth check (redirects to `/login` if signed out); `noindex`.
+- Couple names + date header, tables in an elegant serif grid, each table kept
+  whole across page breaks (`break-inside: avoid`).
+- Lists only **attending** guests; tables with nobody seated are omitted.
+- **Print / Save as PDF** uses the browser's print dialog (`window.print()`), so the
+  output uses the site's fonts and scales to any number of tables.
 
 ## Public seat finder (`/seating`)
 
@@ -103,6 +128,9 @@ A mobile-first page for a printed QR code at the venue entrance.
 | RSVP status logic (pure, unit-tested) | `lib/seating-status.ts` · `tests/unit/seating-status.test.ts` |
 | Guest-management integration | `app/admin/guests/page.tsx`, `GuestManager.tsx`, `actions.ts` |
 | Public finder | `app/seating/page.tsx`, `SeatFinder.tsx` |
+| Personal seat (RSVP) | `app/rsvp/[token]/page.tsx`, `RSVPClient.tsx` (`SeatingBlock`) |
+| Visibility toggle | `setSeatingVisibility` in `app/admin/seating/actions.ts` (`seating_visible` setting) |
+| Printable chart | `app/seating-chart/page.tsx`, `PrintButton.tsx` |
 
 The person-status derivation (a member inheriting the primary's decline/pending) is
 the one piece of non-obvious logic; it lives in the pure `lib/seating-status.ts`

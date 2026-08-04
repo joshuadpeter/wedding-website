@@ -105,14 +105,51 @@ export default async function RSVPPage({ params }: Props) {
     token_expires_at: guest.token_expires_at,
   };
   // Only pass active members to the RSVP form
-  const members = (guest.guest_members || [])
-    .filter((m: any) => m.is_active !== false)
-    .map((m: any) => ({
-      id: m.id,
-      first_name: m.first_name,
-      last_name: m.last_name,
-      is_attending: m.is_attending,
-    }));
+  const activeMembers = (guest.guest_members || []).filter((m: any) => m.is_active !== false);
+  const members = activeMembers.map((m: any) => ({
+    id: m.id,
+    first_name: m.first_name,
+    last_name: m.last_name,
+    is_attending: m.is_attending,
+  }));
+
+  // Seating (Phase 8): show this guest their table(s) on the confirmation screen,
+  // but only once the admin has flipped the "Seats visible" toggle.
+  const seatingVisible = infoMap.seating_visible?.content === 'true';
+  let seatingInfo: { assignments: { name: string; table: string }[]; sameTable: string | null } | null = null;
+  if (seatingVisible) {
+    const memberIds = activeMembers.map((m: any) => m.id);
+    const orFilter = [`guest_id.eq.${guest.id}`];
+    if (memberIds.length) orFilter.push(`guest_member_id.in.(${memberIds.join(',')})`);
+    const { data: seatRows } = await supabaseAdmin
+      .from('seat_assignments')
+      .select('table_id, guest_id, guest_member_id')
+      .or(orFilter.join(','));
+
+    if (seatRows && seatRows.length) {
+      const tableIds = [...new Set(seatRows.map((r: any) => r.table_id))];
+      const { data: tbls } = await supabaseAdmin.from('seating_tables').select('id, name').in('id', tableIds);
+      const nameById = new Map((tbls || []).map((t: any) => [t.id, t.name]));
+      const tableForGuest = seatRows.find((r: any) => r.guest_id === guest.id)?.table_id;
+      const tableForMember = new Map(
+        seatRows.filter((r: any) => r.guest_member_id).map((r: any) => [r.guest_member_id, r.table_id]),
+      );
+
+      const assignments: { name: string; table: string }[] = [];
+      if (tableForGuest && nameById.get(tableForGuest)) {
+        assignments.push({ name: `${guest.first_name} ${guest.last_name}`.trim(), table: nameById.get(tableForGuest)! });
+      }
+      for (const m of activeMembers) {
+        if (m.is_attending !== true) continue; // only seat people actually coming
+        const t = tableForMember.get(m.id);
+        if (t && nameById.get(t)) assignments.push({ name: `${m.first_name} ${m.last_name || ''}`.trim(), table: nameById.get(t)! });
+      }
+      if (assignments.length) {
+        const uniqueTables = [...new Set(assignments.map(a => a.table))];
+        seatingInfo = { assignments, sameTable: uniqueTables.length === 1 ? uniqueTables[0] : null };
+      }
+    }
+  }
 
   return (
     <RSVPClient
@@ -129,6 +166,7 @@ export default async function RSVPPage({ params }: Props) {
       rsvpContent={rsvpContent}
       giftingInfo={giftingInfo}
       backgroundUrl={rsvpContent.backgroundUrl}
+      seatingInfo={seatingInfo}
     />
   );
 }

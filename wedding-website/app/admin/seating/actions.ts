@@ -111,6 +111,26 @@ export async function assignSeat(
   return { success: true };
 }
 
+/** Toggle whether guests can see their table on the RSVP confirmation page. */
+export async function setSeatingVisibility(visible: boolean): Promise<SeatingActionState> {
+  const { supabase } = await requireAuth();
+  const { error } = await supabase
+    .from('wedding_info')
+    .upsert(
+      {
+        section: 'seating_visible',
+        title: 'Seating Visible To Guests',
+        content: visible ? 'true' : 'false',
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'section' },
+    );
+  if (error) return { error: error.message };
+  revalidatePath('/admin', 'layout');
+  revalidatePath('/', 'layout'); // RSVP pages read this setting
+  return { success: true };
+}
+
 export async function unassignSeat(personType: PersonType, personId: string): Promise<SeatingActionState> {
   const { supabase } = await requireAuth();
   const { error } = await supabase.from('seat_assignments').delete().eq(colFor(personType), personId);
