@@ -40,9 +40,9 @@
 }
 .toolSpacer { flex: 1; }
 .toolBtn {
-  padding: 0.5rem 0.9rem;
+  padding: 0.5rem 1rem;
   border: 1px solid var(--color-silver-40);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill, 999px);
   background: var(--color-bg);
   color: var(--color-text);
   font-family: inherit;
@@ -132,9 +132,9 @@
   box-shadow: 0 0 0 2px rgba(181, 163, 114, 0.2);
 }
 .addBtn {
-  padding: 0.55rem 0.9rem;
+  padding: 0.55rem 1.1rem;
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill, 999px);
   background: var(--color-accent);
   color: #fff;
   font-weight: 600;
@@ -151,8 +151,8 @@
 .manageName { font-weight: 600; color: var(--color-text); }
 .tableEdit { display: flex; gap: 0.4rem; align-items: center; }
 .smallBtn, .smallBtnGhost {
-  padding: 0.4rem 0.7rem;
-  border-radius: var(--radius-sm);
+  padding: 0.4rem 0.9rem;
+  border-radius: var(--radius-pill, 999px);
   font-size: var(--text-sm, 0.85rem);
   cursor: pointer;
   border: 1px solid transparent;
