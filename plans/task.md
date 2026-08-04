@@ -228,25 +228,44 @@
 - [x] `documentation/` folder: SETUP, ARCHITECTURE, CONFIGURATION, SECURITY, REBRANDING + index; replace boilerplate app README
 - [x] `supabase/seed.sql` for fresh installs (`ON CONFLICT DO NOTHING` — never overwrites live data)
 
-## Phase 8: Seating Chart & Venue Entry 🔲
+## Phase 8: Seating Chart & Venue Entry 🔄 (in progress)
 
-> Table management for admins, and seamless seat finding for guests at the venue
+> Table management for admins, and seamless seat finding for guests at the venue.
+> **Design decisions:** per-person assignments (primary guest + each party member); venue QR shows the **full** seating list.
 
-### Admin: Table Management (`/admin/seating`)
-- [ ] Table setup — define tables with names/numbers and capacity limits
-- [ ] Assignment interface — drag or assign attending guests to tables
-- [ ] Filter "Attending but Unassigned" guests
-- [ ] Export seating chart as PDF or CSV
+### Schema ✅
+- [x] `seating_tables` (name, capacity, sort_order) + `seat_assignments` (polymorphic `guest_id` | `guest_member_id`, `one_assignee` CHECK, partial-unique so each person is seated once, `ON DELETE CASCADE`)
+- [x] RLS: authenticated-only; **no anon** (public finder reads via service role); grants to authenticated + service_role
+- [x] Types added to `lib/database.types.ts`; idempotent migration in `schema.sql` §12 (+ `verify.sql` still covers grants)
 
-### Guest: Individual Seat Finder (Personal QR)
-- [ ] Show table assignment on personalised landing page after seating is finalised
+### Admin: Table Management (`/admin/seating`) ✅
+- [x] **Drag-and-drop board redesign** (replaced the add-table-then-dropdown flow): full-picture layout — a "To be seated" pool (grouped + color-coded by party) beside a grid of table cards
+- [x] Drag an individual **or** a whole party header; drag between tables; drag back to the pool to unseat; tap-a-guest-then-a-table fallback for phones
+- [x] **Capacity enforced** client-side (drops on a full table are refused with a flash) **and** server-side in `assignSeat`; optimistic with revert-on-error
+- [x] Party **color-coding** surfaces split parties at a glance
+- [x] Table CRUD moved into a collapsible **"Manage tables"** panel (create/rename/delete + capacity, live occupancy)
+- [x] **Reorder table cards** on the board via a header drag-handle (persists `sort_order`; optimistic, revert-on-error; separate drag mode so it never clashes with seating a guest)
+- [x] **RSVP status flags** — board now loads all active guests (not just attending) and tags each person's effective status (member inherits the primary's decline/pending). Pending → `no RSVP`, declined/not-attending → `not attending`; **seated-but-not-attending** people flagged on the seat, on the table (`⚠ n`), and in a toolbar warning — so nobody is accidentally seated who won't attend
+- [x] **Multi-select status filters** under "To be seated" — chips for Attending / No RSVP / Not attending (each with a live unseated count); any combination can be on, default Attending + No RSVP (declined off)
+- [x] Sidebar "Seating" link; de-branded the sidebar monogram (couple initials from settings, falls back to "Admin")
+- [x] Export seating chart as **CSV** (client-side; includes unassigned); "Venue QR" button (dynamic `qrcode`, print/download modal)
+- [x] 💡 Design planned via an interactive HTML **mockup** before coding (drag-drop validated with real sample data)
+
+### Admin: Seating in Guest Management ✅ (Note 1)
+- [x] Each guest row shows a **🪑 table summary** (single table, or `Table 3, 4` when a party is split)
+- [x] Guest **edit modal** has a Seating section — a table dropdown per person (primary + saved members), capacity-aware, **saves immediately** via the shared `assignSeat`/`unassignSeat` actions (optimistic)
+- [x] CSV **export** gains a `Table` column; CSV **import** gains a `table` column — seats the whole party at that table, **auto-creating** the table by name if new (capacity not enforced on import; fine-tune on the board)
+
+### Guest: Global Seat Finder (Venue QR) ✅
+- [x] New mobile-first route (`/seating`) — server-rendered via **service role** (no anon DB access); `force-dynamic`
+- [x] "Global Venue QR Code" generated from the admin Seating page (downloadable PNG for the entrance sign)
+- [x] Full seating directory grouped by table + instant client-side name search (shows matched person → table)
+- [x] `noindex, nofollow` via route `metadata.robots` (full guest names are public by the chosen model)
+- [x] Only names + table exposed — never email/phone/dietary/notes; empty state when seating not yet arranged
+
+### Guest: Individual Seat Finder (Personal QR) 🔲 — _remaining_
+- [ ] Show table assignment on the RSVP confirmation page after seating is finalised
 - [ ] Admin toggle to control when seating info becomes visible to guests
-
-### Guest: Global Seat Finder (Venue QR)
-- [ ] New mobile-first route (`/seating` or `/find-seat`)
-- [ ] Generate "Global Venue QR Code" for venue entrance sign
-- [ ] Searchable guest directory — type name, reveal table assignment
-- [ ] Privacy-first: only show matching guest's seat (not full list)
 
 ## Phase T: Automated Testing Suite 🔄 (in progress)
 

@@ -12,6 +12,7 @@ to — another couple without touching code.
 | [SETUP.md](SETUP.md) | Standing up a fresh deployment: Supabase, environment variables, database schema, storage, the first admin user, and deploying to Vercel. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Tech stack, project structure, data model, and the main request flows (guest RSVP, vendor RSVP, invite generation, admin). |
 | [CONFIGURATION.md](CONFIGURATION.md) | Every configurable setting, what it controls, and where to edit it in the admin panel. |
+| [SEATING.md](SEATING.md) | The seating chart: the drag-and-drop admin board, per-person assignments, RSVP flags, guest-management/CSV integration, and the public venue seat finder. |
 | [SECURITY.md](SECURITY.md) | The security model — auth, Row Level Security, the service-role boundary, tokens, rate limiting, CSP — and the hardening work that has been done. |
 | [REBRANDING.md](REBRANDING.md) | Handing the site to a new couple: what to change, what stays automatic, and the go-live checklist. |
 
@@ -21,6 +22,7 @@ to — another couple without touching code.
 - **Guest RSVP** — each guest gets a unique QR/link (`/rsvp/<token>`) to a pre-filled RSVP form with per-person party members, dietary notes, and a message. Deadlines are enforced.
 - **Invitations** — server-rendered invite images (front + back with QR) built from a dynamic text-layer editor, downloadable for print or digital send.
 - **Vendor management** — a separate portal (`/admin/vendors`) tracking vendors, staff headcounts, and vendor meals, with per-vendor RSVP links (`/vendor-rsvp/<token>`) and a printable run-sheet PDF.
+- **Seating** — a drag-and-drop admin board (`/admin/seating`) for per-person table assignments with capacity limits and RSVP flags, table editing from the guest list and CSV, and a public "find your seat" page (`/seating`) for a venue-entrance QR code. See [SEATING.md](SEATING.md).
 - **Admin dashboard** — guest CRUD, CSV import/export, RSVP analytics, and a full settings editor for all of the above.
 
 ## Tech stack

@@ -8,9 +8,11 @@ import styles from './admin.module.css';
 export default function AdminSidebar({
   userEmail,
   logoutAction,
+  monogram = 'Admin',
 }: {
   userEmail: string;
   logoutAction: () => Promise<void>;
+  monogram?: string;
 }) {
   const pathname = usePathname();
 
@@ -30,13 +32,14 @@ export default function AdminSidebar({
     { href: '/admin', label: 'Dashboard', icon: '📊' },
     { href: '/admin/guests', label: 'Guests', icon: '👥' },
     { href: '/admin/vendors', label: 'Vendors', icon: '🏢' },
+    { href: '/admin/seating', label: 'Seating', icon: '🪑' },
     { href: '/admin/settings', label: 'Settings', icon: '⚙️' },
   ];
 
   return (
     <aside className={`${styles.sidebar} ${collapsed ? styles.sidebarCollapsed : ''}`}>
       <div className={styles.sidebarHeader}>
-        <h2>J & S</h2>
+        <h2>{monogram}</h2>
         {!collapsed && <p>Admin Portal</p>}
       </div>
 

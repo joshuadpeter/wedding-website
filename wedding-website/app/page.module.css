@@ -133,7 +133,7 @@
 .heroAmpersand {
   font-family: var(--font-accent);
   font-size: var(--text-4xl);
-  color: var(--color-gold-soft);
+  color: var(--color-text-soft); /* silver, matching the wedding date */
   font-style: italic;
   line-height: 1.2;
   animation: pulse-soft 3s ease-in-out infinite;

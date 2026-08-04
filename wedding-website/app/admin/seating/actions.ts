@@ -1,0 +1,120 @@
+'use server';
+
+import { requireAuth } from '@/lib/auth';
+import { revalidatePath } from 'next/cache';
+
+export type SeatingActionState = { success?: boolean; error?: string } | null;
+export type SeatingTable = { id: string; name: string; capacity: number };
+export type CreateTableResult = { table?: SeatingTable; error?: string };
+
+export type PersonType = 'guest' | 'member';
+const colFor = (t: PersonType) => (t === 'guest' ? 'guest_id' : 'guest_member_id');
+
+/* ── Tables ──────────────────────────────────────────────── */
+
+export async function createTable(name: string, capacity: number): Promise<CreateTableResult> {
+  const { supabase } = await requireAuth();
+  const trimmed = name.trim();
+  if (!trimmed) return { error: 'Table name is required.' };
+  const cap = Number.isFinite(capacity) && capacity > 0 ? Math.floor(capacity) : 8;
+
+  const { data, error } = await supabase
+    .from('seating_tables')
+    .insert({ name: trimmed, capacity: cap })
+    .select('id, name, capacity')
+    .single();
+  if (error) return { error: error.message };
+  revalidatePath('/admin', 'layout');
+  return { table: data };
+}
+
+export async function updateTable(id: string, name: string, capacity: number): Promise<SeatingActionState> {
+  const { supabase } = await requireAuth();
+  const trimmed = name.trim();
+  if (!trimmed) return { error: 'Table name is required.' };
+  const cap = Number.isFinite(capacity) && capacity > 0 ? Math.floor(capacity) : 8;
+
+  const { error } = await supabase
+    .from('seating_tables')
+    .update({ name: trimmed, capacity: cap })
+    .eq('id', id);
+  if (error) return { error: error.message };
+  revalidatePath('/admin', 'layout');
+  return { success: true };
+}
+
+/** Persist a new table display order: sort_order = position in `orderedIds`. */
+export async function reorderTables(orderedIds: string[]): Promise<SeatingActionState> {
+  const { supabase } = await requireAuth();
+  for (let i = 0; i < orderedIds.length; i++) {
+    const { error } = await supabase
+      .from('seating_tables')
+      .update({ sort_order: i })
+      .eq('id', orderedIds[i]);
+    if (error) return { error: error.message };
+  }
+  revalidatePath('/admin', 'layout');
+  return { success: true };
+}
+
+export async function deleteTable(id: string): Promise<SeatingActionState> {
+  const { supabase } = await requireAuth();
+  // seat_assignments cascade-delete via FK.
+  const { error } = await supabase.from('seating_tables').delete().eq('id', id);
+  if (error) return { error: error.message };
+  revalidatePath('/admin', 'layout');
+  return { success: true };
+}
+
+/* ── Assignments ─────────────────────────────────────────── */
+
+export async function assignSeat(
+  personType: PersonType,
+  personId: string,
+  tableId: string,
+): Promise<SeatingActionState> {
+  const { supabase } = await requireAuth();
+  const col = colFor(personType);
+
+  // Already seated at this table? No-op.
+  const { data: existing } = await supabase
+    .from('seat_assignments')
+    .select('table_id')
+    .eq(col, personId)
+    .maybeSingle();
+  if (existing?.table_id === tableId) return { success: true };
+
+  // Capacity check on the target table.
+  const { data: table } = await supabase
+    .from('seating_tables')
+    .select('capacity')
+    .eq('id', tableId)
+    .single();
+  if (!table) return { error: 'Table not found.' };
+
+  const { count } = await supabase
+    .from('seat_assignments')
+    .select('id', { count: 'exact', head: true })
+    .eq('table_id', tableId);
+  if ((count ?? 0) >= table.capacity) {
+    return { error: `That table is full (${table.capacity} seats).` };
+  }
+
+  // Move: remove any existing assignment for this person, then insert.
+  await supabase.from('seat_assignments').delete().eq(col, personId);
+  const { error } = await supabase
+    .from('seat_assignments')
+    .insert({ table_id: tableId, [col]: personId });
+  if (error) return { error: error.message };
+
+  revalidatePath('/admin', 'layout');
+  return { success: true };
+}
+
+export async function unassignSeat(personType: PersonType, personId: string): Promise<SeatingActionState> {
+  const { supabase } = await requireAuth();
+  const { error } = await supabase.from('seat_assignments').delete().eq(colFor(personType), personId);
+  if (error) return { error: error.message };
+  revalidatePath('/admin', 'layout');
+  return { success: true };
+}
