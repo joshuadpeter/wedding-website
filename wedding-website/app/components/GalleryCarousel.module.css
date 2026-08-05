@@ -1,0 +1,119 @@
+.carousel {
+  --stripH: clamp(300px, 42vw, 480px);
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+/* ── Expanding strip ── */
+.strip {
+  display: flex;
+  gap: 0.5rem;
+  height: var(--stripH);
+}
+
+.item {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-md, 12px);
+  overflow: hidden;
+  cursor: pointer;
+  background: var(--color-dusty-blue-10, #eef2f6);
+  box-shadow: 0 6px 24px rgba(44, 62, 90, 0.12);
+  transition: flex-basis 0.55s cubic-bezier(0.32, 0.72, 0.28, 1), flex-grow 0.55s cubic-bezier(0.32, 0.72, 0.28, 1);
+  will-change: flex-basis;
+}
+
+/* Hovered/focused photo expands to its natural aspect ratio (height × w/h),
+   so it displays uncropped; the rest compress aside. Capped so neighbours
+   always stay visible. */
+.itemActive {
+  flex: 0 1 calc(var(--stripH) * var(--ar, 1.5));
+  max-width: 68%;
+}
+
+.img {
+  object-fit: cover;
+  object-position: center;
+}
+
+.item:focus-visible {
+  outline: 3px solid var(--color-accent, #b5a372);
+  outline-offset: 2px;
+}
+
+/* Caption + counter on the expanded photo */
+.itemCaption {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  padding: 1.6rem 0.9rem 0.7rem;
+  background: linear-gradient(to top, rgba(20, 28, 44, 0.72), transparent);
+  color: #fff;
+  font-family: var(--font-accent, serif);
+  font-size: 1rem;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.count {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.7rem;
+  padding: 0.12rem 0.55rem;
+  border-radius: var(--radius-pill, 999px);
+  background: rgba(0, 0, 0, 0.42);
+  color: #fff;
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Single-photo fallback ── */
+.single {
+  max-width: 760px;
+  margin: 0 auto;
+}
+.singleBtn {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-lg, 16px);
+  overflow: hidden;
+  cursor: zoom-in;
+  box-shadow: 0 10px 40px rgba(44, 62, 90, 0.14);
+  background: none;
+}
+.singleImg { display: block; }
+.caption {
+  text-align: center;
+  color: var(--color-text-soft, #667);
+  font-family: var(--font-accent, serif);
+  font-size: 1.05rem;
+  margin: 0.9rem 0 0;
+}
+
+/* ── Small touch screens: swipeable snap carousel instead of hover accordion ── */
+@media (max-width: 640px) {
+  .carousel { --stripH: 62vw; }
+  .strip {
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 0.5rem;
+  }
+  .item,
+  .itemActive {
+    flex: 0 0 82%;
+    max-width: none;
+    scroll-snap-align: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item { transition: none; }
+}
