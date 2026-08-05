@@ -8,6 +8,10 @@ import { DEFAULT_P1_LAYERS, DEFAULT_P2_LAYERS } from '@/app/api/invite/shared';
 import { TIMEZONE_OPTIONS } from '@/lib/timezones';
 import styles from './settings.module.css';
 
+// Hard cap on gallery photos — keeps load times fast and stays comfortable on
+// Supabase's free-tier storage/bandwidth. Adjust here if your plan allows more.
+const GALLERY_MAX = 20;
+
 interface ScheduleEvent {
   time: string;
   title: string;
@@ -294,11 +298,21 @@ export default function SettingsForm({ initialData }: { initialData: SettingsDat
   const handleGalleryUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
+    const remaining = GALLERY_MAX - galleryPhotos.length;
+    if (remaining <= 0) {
+      alert(`You've reached the ${GALLERY_MAX}-photo limit. Remove a photo to add more.`);
+      if (galleryInputRef.current) galleryInputRef.current.value = '';
+      return;
+    }
+    const toUpload = Array.from(files).slice(0, remaining);
+    if (files.length > remaining) {
+      alert(`Only ${remaining} more photo${remaining === 1 ? '' : 's'} can be added (max ${GALLERY_MAX}). The extra files were skipped.`);
+    }
     setGalleryUploading(true);
     const newPhotos = [...galleryPhotos];
-    for (let i = 0; i < files.length; i++) {
+    for (const file of toUpload) {
       try {
-        const url = await uploadImage(files[i]);
+        const url = await uploadImage(file);
         if (url) newPhotos.push({ url, caption: '' });
       } catch { /* skip failed uploads */ }
     }
@@ -634,7 +648,10 @@ export default function SettingsForm({ initialData }: { initialData: SettingsDat
             {/* Photo Gallery */}
             <div className={styles.sectionGroup}>
               <h2 className={styles.sectionTitle}>Photo Gallery</h2>
-              <p className={styles.sectionHint}>Upload photos to display in a masonry gallery on the landing page. Click any photo in the gallery to view it in a lightbox.</p>
+              <p className={styles.sectionHint}>Shown as a hover-to-browse carousel on the landing page; click a photo to open it full screen. Recommended: up to {GALLERY_MAX} photos — keeps the page fast.</p>
+              <p className={styles.sectionHint} style={{ fontWeight: 600, color: galleryPhotos.length >= GALLERY_MAX ? '#b45309' : undefined }}>
+                {galleryPhotos.length} / {GALLERY_MAX} photos{galleryPhotos.length >= GALLERY_MAX ? ' — limit reached' : ''}
+              </p>
 
               <div className={styles.galleryManager}>
                 {galleryPhotos.map((photo, index) => (
@@ -658,16 +675,18 @@ export default function SettingsForm({ initialData }: { initialData: SettingsDat
                   </div>
                 ))}
 
-                <div
-                  className={styles.galleryAddBtn}
-                  onClick={() => galleryInputRef.current?.click()}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={e => { if (e.key === 'Enter') galleryInputRef.current?.click(); }}
-                >
-                  <span className={styles.galleryAddIcon}>+</span>
-                  <span>Add Photos</span>
-                </div>
+                {galleryPhotos.length < GALLERY_MAX && (
+                  <div
+                    className={styles.galleryAddBtn}
+                    onClick={() => galleryInputRef.current?.click()}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={e => { if (e.key === 'Enter') galleryInputRef.current?.click(); }}
+                  >
+                    <span className={styles.galleryAddIcon}>+</span>
+                    <span>Add Photos</span>
+                  </div>
+                )}
               </div>
 
               <input ref={galleryInputRef} type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={handleGalleryUpload} className={styles.hiddenFileInput} />

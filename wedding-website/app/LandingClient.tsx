@@ -5,6 +5,7 @@ import Image from "next/image";
 import styles from "./page.module.css";
 import type { WeddingInfoMap } from "./page";
 import Lightbox, { type LightboxPhoto } from "./components/Lightbox";
+import GalleryCarousel from "./components/GalleryCarousel";
 import { safeHttpsUrl, safeMapEmbedUrl } from "@/lib/safe-url";
 import { zonedWallClockToUtc } from "@/lib/timezones";
 
@@ -345,32 +346,7 @@ export default function LandingClient({
                 <span className={styles.dividerLine} />
               </div>
             </div>
-            <div className={styles.galleryGrid}>
-              {galleryPhotos.map((photo, index) => (
-                <div
-                  key={index}
-                  className={styles.galleryItem}
-                  style={{ '--stagger': index } as React.CSSProperties}
-                  onClick={() => setLightboxIndex(index)}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={photo.caption || `View photo ${index + 1}`}
-                  onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setLightboxIndex(index); } }}
-                >
-                  <Image
-                    src={photo.url}
-                    alt={photo.caption || `Gallery photo ${index + 1}`}
-                    className={styles.galleryPhoto}
-                    width={600}
-                    height={600}
-                    style={{ width: '100%', height: 'auto' }}
-                  />
-                  {photo.caption && (
-                    <div className={styles.galleryCaption}>{photo.caption}</div>
-                  )}
-                </div>
-              ))}
-            </div>
+            <GalleryCarousel photos={galleryPhotos} onOpenLightbox={setLightboxIndex} />
           </div>
         </section>
       )}
