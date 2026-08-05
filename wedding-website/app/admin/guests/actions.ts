@@ -106,6 +106,7 @@ export async function updateGuest(
     email?: string;
     partySize: number;
     ceremonyInvited: boolean;
+    attendingCeremony?: boolean;
     printedInvite?: boolean;
     tag?: string;
     rsvpDeadline?: string;
@@ -133,6 +134,8 @@ export async function updateGuest(
     email: data.email || null,
     party_size: data.partySize,
     ceremony_invited: data.ceremonyInvited,
+    // Only meaningful for ceremony-invited guests; cleared otherwise.
+    attending_ceremony: data.ceremonyInvited ? (data.attendingCeremony ?? true) : null,
     printed_invite: data.printedInvite ?? false,
     tag: data.tag?.trim() || null,
   };

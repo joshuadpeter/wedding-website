@@ -32,7 +32,7 @@ Defaults for the JSON sections live in one place: `lib/settings-defaults.ts`.
 
 | Section | Controls |
 |:--------|:---------|
-| `rsvp_content` | All RSVP-page copy: greeting, accept/decline labels, thank-you and decline messages, party prompts, solo message, submit label, background image. `{name}` is interpolated. JSON. |
+| `rsvp_content` | All RSVP-page copy: greeting, accept/decline labels, thank-you and decline messages, party prompts, solo message, submit label, background image, and the **ceremony** question/hint/option labels. `{name}` is interpolated. JSON. |
 | `rsvp_expired` | Message shown when a token's RSVP deadline has passed. |
 
 ### Invitations

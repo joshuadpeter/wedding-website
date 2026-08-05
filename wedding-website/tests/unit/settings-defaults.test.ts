@@ -13,9 +13,10 @@ describe('RSVP_CONTENT_DEFAULTS', () => {
   const keys = [
     'greeting', 'acceptLabel', 'declineLabel', 'messagePlaceholder', 'thankYouTitle',
     'thankYouBody', 'submitLabel', 'declineTitle', 'declineBody', 'attendingQuestion',
+    'ceremonyQuestion', 'ceremonyHint', 'ceremonyYesLabel', 'ceremonyNoLabel',
     'partyTitle', 'partyHint', 'soloMessage', 'backgroundUrl',
   ];
-  it('has all 14 expected keys', () => {
+  it('has all 18 expected keys', () => {
     expect(Object.keys(RSVP_CONTENT_DEFAULTS).sort()).toEqual([...keys].sort());
   });
   it('interpolation placeholder {name} is present where expected', () => {

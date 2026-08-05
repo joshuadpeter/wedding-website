@@ -103,6 +103,7 @@ export default async function RSVPPage({ params }: Props) {
     attending_count: guest.attending_count,
     message: guest.message,
     token_expires_at: guest.token_expires_at,
+    attending_ceremony: guest.attending_ceremony,
   };
   // Only pass active members to the RSVP form
   const activeMembers = (guest.guest_members || []).filter((m: any) => m.is_active !== false);
