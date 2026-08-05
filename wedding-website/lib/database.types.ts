@@ -36,6 +36,7 @@ export interface Database {
           access_count: number | null
           last_accessed_at: string | null
           ceremony_invited: boolean
+          attending_ceremony: boolean | null
           printed_invite: boolean
           tag: string | null
           is_active: boolean | null
@@ -61,6 +62,7 @@ export interface Database {
           access_count?: number | null
           last_accessed_at?: string | null
           ceremony_invited?: boolean
+          attending_ceremony?: boolean | null
           printed_invite?: boolean
           tag?: string | null
           is_active?: boolean | null
@@ -86,6 +88,7 @@ export interface Database {
           access_count?: number | null
           last_accessed_at?: string | null
           ceremony_invited?: boolean
+          attending_ceremony?: boolean | null
           printed_invite?: boolean
           tag?: string | null
           is_active?: boolean | null

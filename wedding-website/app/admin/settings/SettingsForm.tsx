@@ -62,6 +62,10 @@ interface SettingsData {
   rsvpDeclineTitle: string;
   rsvpDeclineBody: string;
   rsvpAttendingQuestion: string;
+  rsvpCeremonyQuestion: string;
+  rsvpCeremonyHint: string;
+  rsvpCeremonyYesLabel: string;
+  rsvpCeremonyNoLabel: string;
   rsvpPartyTitle: string;
   rsvpPartyHint: string;
   rsvpSoloMessage: string;
@@ -784,6 +788,32 @@ export default function SettingsForm({ initialData }: { initialData: SettingsDat
                 <input type="text" id="rsvpAttendingQuestion" name="rsvpAttendingQuestion" defaultValue={initialData.rsvpAttendingQuestion}
                   placeholder="Will you be attending?" />
                 <p className={styles.fieldHint}>Shown to all guests as the main question heading.</p>
+              </div>
+
+              <div className={styles.inputGroup}>
+                <label htmlFor="rsvpCeremonyQuestion">Ceremony Question</label>
+                <input type="text" id="rsvpCeremonyQuestion" name="rsvpCeremonyQuestion" defaultValue={initialData.rsvpCeremonyQuestion}
+                  placeholder="Will you be attending the ceremony?" />
+                <p className={styles.fieldHint}>Only shown to attending guests who are invited to the ceremony.</p>
+              </div>
+
+              <div className={styles.inputGroup}>
+                <label htmlFor="rsvpCeremonyHint">Ceremony Hint</label>
+                <input type="text" id="rsvpCeremonyHint" name="rsvpCeremonyHint" defaultValue={initialData.rsvpCeremonyHint}
+                  placeholder="You're invited to the ceremony as well as the reception…" />
+              </div>
+
+              <div className={styles.formRow}>
+                <div className={styles.inputGroup}>
+                  <label htmlFor="rsvpCeremonyYesLabel">Ceremony — Yes Label</label>
+                  <input type="text" id="rsvpCeremonyYesLabel" name="rsvpCeremonyYesLabel" defaultValue={initialData.rsvpCeremonyYesLabel}
+                    placeholder="Yes, we'll be at the ceremony" />
+                </div>
+                <div className={styles.inputGroup}>
+                  <label htmlFor="rsvpCeremonyNoLabel">Ceremony — No Label</label>
+                  <input type="text" id="rsvpCeremonyNoLabel" name="rsvpCeremonyNoLabel" defaultValue={initialData.rsvpCeremonyNoLabel}
+                    placeholder="Reception only" />
+                </div>
               </div>
 
               <div className={styles.inputGroup}>

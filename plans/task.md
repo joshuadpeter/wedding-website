@@ -352,6 +352,15 @@
 - [x] Gallery → **expanding-strip carousel** (`app/components/GalleryCarousel.tsx`): equal-width photos in one row; hovering expands one to its measured natural aspect ratio (uncropped) and pushes the rest aside; click opens the lightbox; touch screens get a scroll-snap fallback. Replaced the masonry grid.
 - [x] Gallery **hard cap of 20 photos** (`GALLERY_MAX`) with a live `N / 20` count, recommended-count note, and Add tile hidden at the cap
 
+### Ceremony Attendance (Phase 9) ✅
+> Ceremony-invited guests can opt to attend the reception only, with a ceremony headcount for catering/seating.
+- [x] Schema: `guests.attending_ceremony BOOLEAN` (§13, idempotent) — `NULL` = not asked/legacy (counted as attending), `TRUE` = ceremony, `FALSE` = reception only. `verify.sql` check #7 now expects 5 columns; types updated
+- [x] RSVP form: **"Will you be attending the ceremony?"** — shown only to guests who are **attending** *and* **ceremony-invited**; defaults to yes. Whole-party decision (one answer per invite)
+- [x] Question, hint, and both option labels editable in **Settings → RSVP Page**
+- [x] **Ceremony headcount** stat on the dashboard + guest management (attending heads of ceremony-invited parties that didn't opt out)
+- [x] Guest list Ceremony column shows **"Reception only"**; admin override checkbox in the guest edit modal
+- [x] RSVP page polish: tighter heading/text/button spacing, smaller compact ceremony buttons, and unified button typography (body font, `--text-sm`, weight 500 across all buttons)
+
 ### Future Considerations
 - [ ] **Travel & Accommodations** — Section with hotel and travel info
 - [ ] **Custom Domain** — Set up a custom domain for the wedding site

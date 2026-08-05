@@ -281,3 +281,13 @@ CREATE POLICY "Authenticated full access to seat_assignments" ON public.seat_ass
 
 GRANT ALL ON public.seating_tables   TO authenticated, service_role;
 GRANT ALL ON public.seat_assignments TO authenticated, service_role;
+
+-- ==========================================
+-- 13. Guests — Ceremony Attendance (Phase 9)
+-- ==========================================
+-- Whether a ceremony-invited party is actually attending the ceremony, or is
+-- coming to the reception only. Idempotent — safe to run as a migration.
+--   NULL  = not asked / no response yet (also: guests never invited to the ceremony)
+--   TRUE  = attending the ceremony
+--   FALSE = reception only
+ALTER TABLE public.guests ADD COLUMN IF NOT EXISTS attending_ceremony BOOLEAN;

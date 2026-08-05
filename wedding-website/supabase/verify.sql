@@ -55,11 +55,11 @@ with checks as (
     '2 columns'
 
   union all  -- 7. guests migration columns
-  select 7, 'guests has is_active, tag, printed_invite, ceremony_invited',
+  select 7, 'guests has is_active, tag, printed_invite, ceremony_invited, attending_ceremony',
     (select count(*) from information_schema.columns
        where table_schema = 'public' and table_name = 'guests'
-         and column_name in ('is_active','tag','printed_invite','ceremony_invited')) = 4,
-    '4 columns'
+         and column_name in ('is_active','tag','printed_invite','ceremony_invited','attending_ceremony')) = 5,
+    '5 columns'
 
   union all  -- 8. vendors columns the app reads/writes
   select 8, 'vendors has invite_token, staff_attending, meals_needed, field_overrides, rsvp_responded',

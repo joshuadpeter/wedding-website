@@ -8,7 +8,7 @@ export default async function AdminDashboardPage() {
   // Fetch all guests with their members (same query as Guest Management)
   const { data: guests, error } = await supabase
     .from('guests')
-    .select('id, party_size, rsvp_status, guest_members(id, is_attending, is_active)');
+    .select('id, party_size, rsvp_status, ceremony_invited, attending_ceremony, guest_members(id, is_attending, is_active)');
 
   // Fetch vendor stats
   const { data: vendors } = await supabase

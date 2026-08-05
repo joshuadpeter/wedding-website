@@ -124,12 +124,20 @@ export async function submitRSVP(prevState: RSVPActionState, formData: FormData)
       attendingCount = guest.party_size;
     }
 
+    // Ceremony attendance (whole party). Only meaningful for ceremony-invited
+    // guests who are attending; otherwise cleared so stats stay accurate.
+    const attendingCeremony =
+      rsvpStatus === 'attending' && guest.ceremony_invited
+        ? formData.get('attendingCeremony') !== 'no'
+        : null;
+
     // Update primary guest RSVP status
     const { error: updateError } = await supabaseAdmin
       .from('guests')
       .update({
         rsvp_status: rsvpStatus,
         attending_count: rsvpStatus === 'attending' ? attendingCount : 0,
+        attending_ceremony: attendingCeremony,
         message: message,
         rsvp_responded_at: new Date().toISOString(),
       })

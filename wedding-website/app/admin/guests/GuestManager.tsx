@@ -189,6 +189,8 @@ function EditModal({
   const [email, setEmail] = useState(guest.email || '');
   const [partySize, setPartySize] = useState(guest.party_size);
   const [ceremonyInvited, setCeremonyInvited] = useState(guest.ceremony_invited);
+  // NULL (not yet answered) is treated as attending, matching the stats.
+  const [attendingCeremony, setAttendingCeremony] = useState(guest.attending_ceremony !== false);
   const [printedInvite, setPrintedInvite] = useState(guest.printed_invite ?? false);
   const [tag, setTag] = useState(guest.tag || '');
   const [rsvpDeadline, setRsvpDeadline] = useState(
@@ -244,6 +246,7 @@ function EditModal({
       email: email.trim(),
       partySize,
       ceremonyInvited,
+      attendingCeremony,
       printedInvite,
       tag: tag.trim() || undefined,
       rsvpDeadline: rsvpDeadline || undefined,
@@ -302,6 +305,19 @@ function EditModal({
             </label>
             <p className={styles.checkboxHint}>Leave unchecked for reception-only guests</p>
           </div>
+          {ceremonyInvited && (
+            <div className={styles.checkboxGroup}>
+              <label className={styles.checkboxLabel}>
+                <input
+                  type="checkbox"
+                  checked={attendingCeremony}
+                  onChange={e => setAttendingCeremony(e.target.checked)}
+                />
+                <span>Attending the ceremony</span>
+              </label>
+              <p className={styles.checkboxHint}>Their RSVP answer — untick if they&apos;re coming to the reception only</p>
+            </div>
+          )}
           <div className={styles.checkboxGroup}>
             <label className={styles.checkboxLabel}>
               <input
@@ -1165,9 +1181,15 @@ export default function GuestManager({
                   </td>
                   <td>{guest.party_size}</td>
                   <td>
-                    <span className={`${styles.statusBadge} ${guest.ceremony_invited ? styles.statusattending : styles.statuspending}`}>
-                      {guest.ceremony_invited ? 'Yes' : 'No'}
-                    </span>
+                    {guest.ceremony_invited && guest.attending_ceremony === false ? (
+                      <span className={`${styles.statusBadge} ${styles.statusdeclined}`} title="Invited to the ceremony but attending the reception only">
+                        Reception only
+                      </span>
+                    ) : (
+                      <span className={`${styles.statusBadge} ${guest.ceremony_invited ? styles.statusattending : styles.statuspending}`}>
+                        {guest.ceremony_invited ? 'Yes' : 'No'}
+                      </span>
+                    )}
                   </td>
                   <td>
                     <span className={`${styles.statusBadge} ${styles['status' + guest.rsvp_status]}`}>

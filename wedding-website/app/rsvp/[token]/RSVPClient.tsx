@@ -13,7 +13,7 @@ import { RSVP_CONTENT_DEFAULTS } from '@/lib/settings-defaults';
 // and must never be added back to this payload.
 type GuestRow = Pick<
   Database['public']['Tables']['guests']['Row'],
-  'first_name' | 'last_name' | 'party_size' | 'rsvp_status' | 'attending_count' | 'message' | 'token_expires_at'
+  'first_name' | 'last_name' | 'party_size' | 'rsvp_status' | 'attending_count' | 'message' | 'token_expires_at' | 'attending_ceremony'
 >;
 type MemberRow = Pick<
   Database['public']['Tables']['guest_members']['Row'],
@@ -39,6 +39,10 @@ interface RSVPContentConfig {
   declineTitle: string;
   declineBody: string;
   attendingQuestion: string;
+  ceremonyQuestion: string;
+  ceremonyHint: string;
+  ceremonyYesLabel: string;
+  ceremonyNoLabel: string;
   partyTitle: string;
   partyHint: string;
   soloMessage: string;
@@ -112,6 +116,9 @@ export default function RSVPClient({
     : null;
   const [state, formAction, isPending] = useActionState(submitRSVP, null);
   const [attending, setAttending] = useState(guest.rsvp_status === 'attending');
+  // Ceremony attendance (whole party). Defaults to yes; only asked of
+  // ceremony-invited guests who are attending.
+  const [attendingCeremony, setAttendingCeremony] = useState(guest.attending_ceremony !== false);
   const [isEditing, setIsEditing] = useState(guest.rsvp_status === 'pending');
 
   // Background image style (configurable via admin settings)
@@ -374,6 +381,41 @@ export default function RSVPClient({
               </label>
             </div>
           </div>
+
+          {/* Ceremony attendance — only for ceremony-invited parties who are attending */}
+          {attending && ceremonyInvited && (
+            <div className={styles.section}>
+              <h3 className={styles.sectionTitle}>{rc.ceremonyQuestion}</h3>
+              {rc.ceremonyHint && <p className={styles.sectionHint}>{rc.ceremonyHint}</p>}
+              <div className={styles.radioGroup}>
+                <input
+                  type="radio"
+                  id="ceremony-yes"
+                  name="attendingCeremony"
+                  value="yes"
+                  className={styles.radioInput}
+                  checked={attendingCeremony}
+                  onChange={() => setAttendingCeremony(true)}
+                />
+                <label htmlFor="ceremony-yes" className={`${styles.radioLabel} ${styles.radioLabelCompact}`}>
+                  {rc.ceremonyYesLabel}
+                </label>
+
+                <input
+                  type="radio"
+                  id="ceremony-no"
+                  name="attendingCeremony"
+                  value="no"
+                  className={styles.radioInput}
+                  checked={!attendingCeremony}
+                  onChange={() => setAttendingCeremony(false)}
+                />
+                <label htmlFor="ceremony-no" className={`${styles.radioLabel} ${styles.radioLabelCompact}`}>
+                  {rc.ceremonyNoLabel}
+                </label>
+              </div>
+            </div>
+          )}
 
           {/* Solo guest message — shown when attending with no party members */}
           {attending && !hasPartyMembers && rc.soloMessage && (
