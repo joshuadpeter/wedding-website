@@ -25,7 +25,7 @@ Defaults for the JSON sections live in one place: `lib/settings-defaults.ts`.
 | `venue_map_url` | "Get directions" link (validated to `https:`). |
 | `venue_map_embed` | Google Maps embed URL for the inline map (validated to Google Maps hosts). |
 | `story_photo` | Uploaded story image URL. |
-| `gallery` | Photo gallery — array of `{ url, caption }`. JSON. |
+| `gallery` | Photo gallery — array of `{ url, caption }`. JSON. Rendered as a hover-to-expand carousel; capped at **20 photos** (`GALLERY_MAX` in `SettingsForm.tsx`). |
 | `gifting` | Registry/gifting block: visibility, show-on-decline, heading, message, payment link (`https:` only). JSON. |
 
 ### RSVP Page

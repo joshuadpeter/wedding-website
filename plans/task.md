@@ -349,6 +349,8 @@
 - [x] Hero label is now an optional `hero_label` setting (blank hides it); hero "&" recoloured gold → silver to match the date
 - [x] Invite `{guest_name}` format → "main & second +N" (e.g. `Alex & Jordan +2`), replacing the "3 names then & N others" style (`lib/guest-name.ts`, unit-tested)
 - [x] Branding settings (accent colour + favicon) — see Tech-Debt Follow-ups above
+- [x] Gallery → **expanding-strip carousel** (`app/components/GalleryCarousel.tsx`): equal-width photos in one row; hovering expands one to its measured natural aspect ratio (uncropped) and pushes the rest aside; click opens the lightbox; touch screens get a scroll-snap fallback. Replaced the masonry grid.
+- [x] Gallery **hard cap of 20 photos** (`GALLERY_MAX`) with a live `N / 20` count, recommended-count note, and Add tile hidden at the cap
 
 ### Future Considerations
 - [ ] **Travel & Accommodations** — Section with hotel and travel info
