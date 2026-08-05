@@ -14,6 +14,8 @@ Defaults for the JSON sections live in one place: `lib/settings-defaults.ts`.
 | Section (`section`) | Controls |
 |:--------------------|:---------|
 | `couple` | Partner 1 (`title`) and Partner 2 (`content`) names — used across the site, invites, metadata, and the vendor run-sheet. |
+| `hero_label` | Optional small line above the names in the hero (e.g. "Together with their families"). Blank hides it. |
+| `theme` | **Branding** — optional accent colour (validated hex) and uploaded favicon URL. JSON. Blank accent → the built-in dusty-blue theme; no favicon → the built-in icon. |
 | `wedding_date` | Display date (`title`) and default ceremony time (`content`). |
 | `wedding_timezone` | IANA time zone anchoring the countdown timer. Dropdown of common zones. |
 | `our_story` | "Our Story" heading + body. |
@@ -23,7 +25,7 @@ Defaults for the JSON sections live in one place: `lib/settings-defaults.ts`.
 | `venue_map_url` | "Get directions" link (validated to `https:`). |
 | `venue_map_embed` | Google Maps embed URL for the inline map (validated to Google Maps hosts). |
 | `story_photo` | Uploaded story image URL. |
-| `gallery` | Photo gallery — array of `{ url, caption }`. JSON. |
+| `gallery` | Photo gallery — array of `{ url, caption }`. JSON. Rendered as a hover-to-expand carousel; capped at **20 photos** (`GALLERY_MAX` in `SettingsForm.tsx`). |
 | `gifting` | Registry/gifting block: visibility, show-on-decline, heading, message, payment link (`https:` only). JSON. |
 
 ### RSVP Page
@@ -43,6 +45,10 @@ Template tokens available in text layers include `{guest_name}`, `{partner1}`,
 `{partner2}`, `{wedding_date}`, `{ceremony_time}`, `{venue_name}`, `{venue_address}`,
 and `{rsvp_deadline}` — they resolve from settings and per-guest data at render time.
 
+`{guest_name}` renders the main guest + second guest's first names, then `+N` for the
+rest of the party — e.g. `Alex Smith` (solo), `Alex & Jordan` (2), `Alex & Jordan +2`
+(4), or `Alex +3` when only the primary is named. See `lib/guest-name.ts`.
+
 ### Vendor Form
 
 | Section | Controls |
@@ -61,8 +67,8 @@ A new couple swaps every image without redeploying.
 These are consistent product defaults; change them in code if you're customizing the
 product itself rather than running one wedding:
 
-- **Site theme fonts & palette** — `app/layout.tsx` (`next/font`) and `app/globals.css`. The navy/serif look is global.
-- **Favicon / app icon** — `app/icon.png`.
+- **Site fonts** — `app/layout.tsx` (`next/font`) and `app/globals.css`. The serif/sans pairing is global. (The **accent colour** *is* now settings-driven via `theme` — see Homepage above.)
+- **Favicon** — a `theme.faviconUrl` setting overrides it when set; the built-in fallback is `app/icon.png`.
 - **`theme-color`** meta — `app/layout.tsx`.
 - **Currency/locale formatting** — not applicable today; gifting uses a free-text link, so there's no money formatting to configure.
 
