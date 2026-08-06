@@ -8,6 +8,7 @@ import Lightbox, { type LightboxPhoto } from "./components/Lightbox";
 import GalleryCarousel from "./components/GalleryCarousel";
 import { safeHttpsUrl, safeMapEmbedUrl } from "@/lib/safe-url";
 import { zonedWallClockToUtc } from "@/lib/timezones";
+import { buildGoogleCalendarUrl } from "@/lib/calendar-event";
 
 /* ── Intersection Observer Hook ──────────────────────────── */
 function useRevealOnScroll() {
@@ -148,6 +149,18 @@ export default function LandingClient({
     } catch { /* fallback */ }
     return zonedWallClockToUtc(2026, 10, 10, 0, 0, weddingTimezone);
   })();
+
+  // Desktop fallback target for "Add to Calendar" (see the button below).
+  const googleCalendarUrl = buildGoogleCalendarUrl({
+    title: `${partner1} & ${partner2} — Wedding`,
+    dateStr: weddingDateStr,
+    timeStr: ceremonyInvited ? ceremonyEvent.time : receptionEvent.time,
+    durationHours: ceremonyInvited ? 8 : 5,
+    timeZone: weddingTimezone,
+    location: [venueName, venueAddress.replace(/\r?\n/g, ', ')].filter(Boolean).join(', '),
+    description: "We can't wait to celebrate with you!",
+  });
+
 
   // ── State & hooks ─────────────────────────────────────────
   const [time, setTime] = useState(getTimeRemaining(WEDDING_DATE));
@@ -398,6 +411,29 @@ export default function LandingClient({
               <p className={styles.detailCardTime}>{receptionEvent.time}</p>
               <p className={styles.detailCardDesc}>{receptionEvent.description}</p>
             </div>
+          </div>
+
+          {/* Add to calendar — one button, two paths.
+              Phones follow the .ics link: the OS hands it to the default
+              calendar app (Apple/Google) and it carries the 3-day reminder.
+              Desktop browsers can't render text/calendar inline and would just
+              save a file, so they open Google Calendar's web UI instead.
+              The choice happens on click (not render) to avoid a hydration
+              mismatch from user-agent sniffing. */}
+          <div className={styles.calendarCta}>
+            <a
+              href={ceremonyInvited ? '/api/calendar' : '/api/calendar?e=reception'}
+              className={styles.calendarBtn}
+              onClick={e => {
+                const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+                if (!isMobile && googleCalendarUrl) {
+                  e.preventDefault();
+                  window.open(googleCalendarUrl, '_blank', 'noopener,noreferrer');
+                }
+              }}
+            >
+              📅 Add to Calendar
+            </a>
           </div>
         </div>
       </section>
