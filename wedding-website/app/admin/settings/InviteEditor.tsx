@@ -260,6 +260,57 @@ export default function InviteEditor({
 
             <div className={styles.previewOverlay}>
               {layers.map(l => {
+                // guest_name + party_heading + party_members render as ONE
+                // flowing group anchored at the guest_name layer (mirrors the
+                // server's renderLayersJsx) — heading/members x/y are ignored.
+                const groupNameLayer = layers.find(g => g.type === 'guest_name');
+                if (groupNameLayer && (l.type === 'party_heading' || l.type === 'party_members')) return null;
+                if (l.type === 'guest_name') {
+                  const headingLayer = layers.find(g => g.type === 'party_heading');
+                  const membersLayer = layers.find(g => g.type === 'party_members');
+                  const members = layerCtx.partyMembers;
+                  const nameFontPx = 1500 * l.fontSize * SCALE;
+                  // Solo guest: centre the name in the reserved group area
+                  // (marked by the members layer's y), mirroring the server.
+                  const anchorY = members.length === 0 && membersLayer
+                    ? (l.y + membersLayer.y) / 2
+                    : l.y;
+                  const partText = (t: TextLayer): React.CSSProperties => ({
+                    fontSize: `${1500 * t.fontSize * SCALE}px`,
+                    fontFamily: FONT_FAMILY_MAP[t.fontFamily] || "'Cormorant Garamond', serif",
+                    fontWeight: t.fontFamily === 'CormorantBold' ? 600 : 400,
+                    color: t.color,
+                    letterSpacing: t.letterSpacing,
+                    textTransform: t.textTransform,
+                  });
+                  return (
+                    <div key={l.id} style={{
+                      position: 'absolute',
+                      left: `${l.x * 100}%`,
+                      top: `calc(${anchorY * 100}% - ${nameFontPx * 0.6}px)`,
+                      transform: 'translate(-50%, 0)',
+                      display: 'flex', flexDirection: 'column', alignItems: 'center',
+                      whiteSpace: 'nowrap',
+                    }}>
+                      <div style={partText(l)}>{layerCtx.guestName}</div>
+                      {members.length > 0 && headingLayer && (
+                        <div style={{ ...partText(headingLayer), marginTop: `${PREVIEW_HEIGHT * 0.009}px` }}>
+                          and party
+                        </div>
+                      )}
+                      {members.length > 0 && membersLayer && (
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: `${PREVIEW_HEIGHT * 0.006}px` }}>
+                          {members.map((name, i) => (
+                            <div key={i} style={{ ...partText(membersLayer), marginTop: i > 0 ? `${6 * SCALE}px` : 0 }}>
+                              {name}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+
                 const preview = resolveLayerPreview(l, layerCtx);
                 if (!preview && l.type !== 'qr_code' && l.type !== 'gifting') return null;
 
@@ -787,17 +838,31 @@ export default function InviteEditor({
                         </div>
                         )}
 
-                        {/* Position X */}
+                        {/* party_heading / party_members flow beneath the Guest
+                            Name layer — their own position is ignored. */}
+                        {(l.type === 'party_heading' || l.type === 'party_members') &&
+                          layers.some(g => g.type === 'guest_name') ? (
+                          <div className={styles.fieldRow}>
+                            <span className={styles.fieldUnit}>
+                              Position follows the Guest Name layer — this text flows directly beneath it.
+                            </span>
+                          </div>
+                        ) : (<>
+                        {/* Position X — 0.001 step for fine nudging (0.1% of the page).
+                            NaN-guard rather than `|| 0.5` so a legitimate 0 sticks. */}
                         <div className={styles.fieldRow}>
                           <label className={styles.fieldLabel}>Position X</label>
                           <div className={styles.fieldInline}>
                             <input
                               type="number" className={styles.fieldNumberInput}
                               value={l.x}
-                              min={0} max={1} step={0.01}
-                              onChange={e => updateLayer(l.id, { x: parseFloat(e.target.value) || 0.5 })}
+                              min={0} max={1} step={0.001}
+                              onChange={e => {
+                                const v = parseFloat(e.target.value);
+                                updateLayer(l.id, { x: Number.isFinite(v) ? v : 0.5 });
+                              }}
                             />
-                            <span className={styles.fieldUnit}>{(l.x * 100).toFixed(0)}%</span>
+                            <span className={styles.fieldUnit}>{(l.x * 100).toFixed(1)}%</span>
                           </div>
                         </div>
 
@@ -808,12 +873,16 @@ export default function InviteEditor({
                             <input
                               type="number" className={styles.fieldNumberInput}
                               value={l.y}
-                              min={0} max={1} step={0.01}
-                              onChange={e => updateLayer(l.id, { y: parseFloat(e.target.value) || 0.5 })}
+                              min={0} max={1} step={0.001}
+                              onChange={e => {
+                                const v = parseFloat(e.target.value);
+                                updateLayer(l.id, { y: Number.isFinite(v) ? v : 0.5 });
+                              }}
                             />
-                            <span className={styles.fieldUnit}>{(l.y * 100).toFixed(0)}%</span>
+                            <span className={styles.fieldUnit}>{(l.y * 100).toFixed(1)}%</span>
                           </div>
                         </div>
+                        </>)}
                       </div>
                     </div>
                   )}

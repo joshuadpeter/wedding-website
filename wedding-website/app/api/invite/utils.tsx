@@ -296,6 +296,88 @@ export function buildLayerContext(
  * Uses absolute positioning via x/y (fractions of width/height).
  * Returns null if the layer resolves to empty (e.g. no deadline, no party members).
  */
+/**
+ * Renders a full layer list, grouping guest_name + party_heading +
+ * party_members into ONE flowing column anchored at the guest_name layer.
+ *
+ * Why: those three used to be independently positioned at fixed y's, with the
+ * members block centre-anchored — so a big party grew upward into the "and
+ * party" heading, a small party left a hole, and a solo guest left a large
+ * blank gap. Flowing them keeps the gaps consistent for any party size.
+ * Each piece still uses its own layer's font/size/color settings; only the
+ * heading/members x/y are ignored (they follow the guest name).
+ *
+ * Falls back to standalone rendering when there is no guest_name layer.
+ */
+export function renderLayersJsx(
+  layers: TextLayer[],
+  ctx: RenderContext,
+): (React.ReactElement | null)[] {
+  const { layerCtx, width, height } = ctx;
+  const nameLayer = layers.find(l => l.type === 'guest_name');
+
+  if (!nameLayer) return layers.map(l => renderLayerJsx(l, ctx));
+
+  const headingLayer = layers.find(l => l.type === 'party_heading');
+  const membersLayer = layers.find(l => l.type === 'party_members');
+  const members = layerCtx.partyMembers;
+
+  const nameFontSize = Math.round(width * nameLayer.fontSize);
+  // Solo guests (no party): drop the name to the middle of the area the full
+  // group would occupy, so it doesn't sit high above an empty block. The
+  // members layer's y marks the extent of that reserved area.
+  const anchorY = members.length === 0 && membersLayer
+    ? (nameLayer.y + membersLayer.y) / 2
+    : nameLayer.y;
+  // Top-anchored group; offset up by ~half the name's line height so the guest
+  // name itself sits where a centre-anchored render would put it.
+  const groupStyle: React.CSSProperties = {
+    position: 'absolute',
+    left: Math.round(width * nameLayer.x),
+    top: Math.round(height * anchorY - nameFontSize * 0.6),
+    transform: 'translate(-50%, 0)',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+  };
+
+  const textStyle = (l: TextLayer): React.CSSProperties => ({
+    display: 'flex',
+    fontSize: Math.round(width * l.fontSize),
+    fontFamily: l.fontFamily,
+    fontWeight: l.fontFamily === 'CormorantBold' ? 600 : 400,
+    color: l.color,
+    letterSpacing: l.letterSpacing,
+    textTransform: l.textTransform,
+  });
+
+  const group = (
+    <div key={nameLayer.id} style={groupStyle}>
+      <div style={textStyle(nameLayer)}>{layerCtx.guestName}</div>
+      {members.length > 0 && headingLayer && (
+        <div style={{ ...textStyle(headingLayer), marginTop: Math.round(height * 0.009) }}>
+          and party
+        </div>
+      )}
+      {members.length > 0 && membersLayer && (
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: Math.round(height * 0.006) }}>
+          {members.map((name, i) => (
+            <div key={i} style={{ ...textStyle(membersLayer), marginTop: i > 0 ? 6 : 0 }}>
+              {name}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
+  return layers.map(l => {
+    if (l.type === 'guest_name') return group;
+    if (l.type === 'party_heading' || l.type === 'party_members') return null; // consumed by the group
+    return renderLayerJsx(l, ctx);
+  });
+}
+
 export function renderLayerJsx(
   layer: TextLayer,
   ctx: RenderContext,
@@ -456,15 +538,21 @@ export function renderLayerJsx(
           letterSpacing: layer.letterSpacing,
           textTransform: layer.textTransform,
           color: layer.color,
-          marginTop: Math.round(height * 0.015),
+          marginTop: 8,
         }}>
           {gifting.heading}
         </div>
-        {/* Message lines */}
+        {/* Message lines.
+            Spacing and wrap width are kept in step with the editor preview
+            (app/admin/settings/InviteEditor.tsx). There, the block is absolutely
+            positioned at left:50% and shrink-to-fits against the remaining half of
+            the frame — so the message wraps at ~50% of the width. Satori has no
+            such implicit limit, hence the explicit maxWidth here. Change both
+            together or the preview and the generated invite drift apart. */}
         {gifting.message && (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 10, maxWidth: Math.round(width * 0.75) }}>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 4, maxWidth: Math.round(width * 0.5) }}>
             {gifting.message.split(/\r?\n/).filter(Boolean).map((line, i) => (
-              <div key={i} style={{ display: 'flex', fontSize: bodySize, fontFamily: 'Cormorant', color: soft, lineHeight: 1.5, textAlign: 'center', marginTop: i > 0 ? 2 : 0 }}>
+              <div key={i} style={{ display: 'flex', fontSize: bodySize, fontFamily: 'Cormorant', color: soft, lineHeight: 1.5, textAlign: 'center' }}>
                 {line.trim()}
               </div>
             ))}
@@ -472,9 +560,9 @@ export function renderLayerJsx(
         )}
         {/* Payment lines */}
         {gifting.paymentLink && (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 8 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 4 }}>
             {gifting.paymentLink.split('\n').filter(Boolean).map((line, i) => (
-              <div key={i} style={{ display: 'flex', fontSize: bodySize, fontFamily: 'Cormorant', color: layer.color, letterSpacing: '0.05em', textAlign: 'center', marginTop: i > 0 ? 4 : 0 }}>
+              <div key={i} style={{ display: 'flex', fontSize: bodySize, fontFamily: 'Cormorant', color: layer.color, letterSpacing: '0.05em', textAlign: 'center' }}>
                 {line.trim()}
               </div>
             ))}

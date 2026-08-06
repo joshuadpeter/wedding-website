@@ -3,7 +3,7 @@ import { requireAuth } from '@/lib/auth';
 import {
   loadFonts, getFontConfig, getImageAsDataUrl,
   fetchWeddingConfig, generateQrDataUrl,
-  buildLayerContext, renderLayerJsx, getEffectiveLayers,
+  buildLayerContext, renderLayersJsx, getEffectiveLayers,
 } from '../utils';
 
 export const runtime = 'nodejs';
@@ -104,7 +104,7 @@ export async function GET(request: Request) {
           </div>
 
           {/* Content — absolutely positioned layers */}
-          {layers.map(l => renderLayerJsx(l, renderCtx))}
+          {renderLayersJsx(layers, renderCtx)}
         </div>
       ),
       {
