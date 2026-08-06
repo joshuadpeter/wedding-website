@@ -5,6 +5,7 @@ import type { WeddingInfoMap } from '@/app/page';
 import { DEFAULT_TIMEZONE } from '@/lib/timezones';
 import { RSVP_CONTENT_DEFAULTS, GIFTING_DEFAULTS, VENDOR_FORM_DEFAULTS } from '@/lib/settings-defaults';
 import { parseJsonSection } from '@/lib/wedding-info';
+import { googleFontsUrl, ADMIN_PICKER_FONTS } from '@/lib/google-fonts';
 
 // Helper to safely parse JSON content with a fallback
 function parseJsonContent(content: string | undefined, defaults: Record<string, string>): Record<string, string> {
@@ -86,6 +87,10 @@ export default async function SettingsPage() {
 
   return (
     <div className={styles.container}>
+      {/* The font pickers (vendor form + invite editor) preview every option,
+          so this page — and only this page — loads the full set. Admin-only,
+          behind login, so it never costs a guest anything. */}
+      <link rel="stylesheet" href={googleFontsUrl(ADMIN_PICKER_FONTS)!} />
       <div className={styles.header}>
         <h1 className={styles.title}>Website Content Settings</h1>
         <p className={styles.subtitle}>Manage all text, dates, and details that appear on your public wedding page.</p>
