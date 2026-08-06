@@ -1,6 +1,7 @@
 import { supabaseAdmin } from '@/lib/supabase';
 import { notFound } from 'next/navigation';
 import { VENDOR_FORM_DEFAULTS as VF } from '@/lib/settings-defaults';
+import { googleFontsUrl } from '@/lib/google-fonts';
 import VendorRSVPClient from './VendorRSVPClient';
 
 // Default form settings, using the prefixed keys the client component expects,
@@ -105,12 +106,22 @@ export default async function VendorRSVPPage({
   // resolved above, so `notes` and `field_overrides` are never needed client-side.
   const { notes: _notes, field_overrides: _fieldOverrides, ...safeVendor } = vendor;
 
+  // Only the two configured families — not every pickable font. React hoists
+  // this into <head>; null when both are system stacks (Georgia/system-ui).
+  const fontsHref = googleFontsUrl([
+    formSettings.vendorFormHeadingFont,
+    formSettings.vendorFormBodyFont,
+  ]);
+
   return (
-    <VendorRSVPClient
-      vendor={safeVendor}
-      formSettings={formSettings}
-      visibleFields={visibleFields}
-    />
+    <>
+      {fontsHref && <link rel="stylesheet" href={fontsHref} />}
+      <VendorRSVPClient
+        vendor={safeVendor}
+        formSettings={formSettings}
+        visibleFields={visibleFields}
+      />
+    </>
   );
 }
 
