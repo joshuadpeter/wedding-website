@@ -1,0 +1,11 @@
+first_name,last_name,email,party_size,ceremony_invited,printed_invite,tag,rsvp_deadline,table,member_1_first_name,member_1_last_name,member_2_first_name,member_2_last_name
+Alex,Smith,alex@example.com,3,yes,no,Family,2026-09-01,,Jordan,Smith,Sam,Smith
+,Brown,brown@example.com,2,yes,no,,,,,,,
+Casey,Jones,casey@example.com,2,no,no,Friend,,,Drew,Jones,Ellis,Jones
+Alex,Smith,alex.dup@example.com,1,yes,no,,,,,,,
+Dana,Patel,dana@example.com,two,no,no,,,,,,,
+Erin,Wong,not-an-email,1,yes,no,Work,,,,,,
+Finn,Alvarez,finn@example.com,2,no,no,,next week,,Kai,Alvarez,,
+Gita,Rao,gita@example.com,1,maybe,no,,,,,,,
+Hana,Kim,hana@example.com,1,yes,no,,,Table 42,,,,
+Ivan,Cruz,ivan@example.com,,no,no,,,,,,,

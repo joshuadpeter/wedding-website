@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect, useActionState } from 'react';
 import { addGuest, deleteGuest, importGuests, updateGuest, type MemberInput } from './actions';
 import { assignSeat, unassignSeat } from '../seating/actions';
+import { validateGuestImport, toImportPayload, type ImportValidation } from '@/lib/guest-import';
 import { computeGuestStats, StatsBar } from '../StatsBar';
 import styles from './guests.module.css';
 import type { Database } from '@/lib/database.types';
@@ -480,6 +481,8 @@ export default function GuestManager({
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string>('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  // CSV import preview — non-null while the confirmation modal is open.
+  const [importPreview, setImportPreview] = useState<ImportValidation | null>(null);
 
   // Seating (Phase 8): personKey ("guest:<id>" | "member:<id>") → table_id.
   const [seating, setSeating] = useState<Record<string, string>>(initialSeating);
@@ -653,6 +656,8 @@ export default function GuestManager({
     URL.revokeObjectURL(url);
   };
 
+  // Parse + validate the file, then show a preview. Nothing is written until
+  // the admin confirms in the modal.
   const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -662,55 +667,24 @@ export default function GuestManager({
       Papa.parse(file, {
         header: true,
         skipEmptyLines: true,
-        complete: async (results) => {
-          const MEMBER_SLOTS = 8;
-          const parsedGuests = (results.data as any[]).map((row) => {
-            const firstName = row.first_name || row.firstName || row['First Name'] || '';
-            const lastName  = row.last_name  || row.lastName  || row['Last Name']  || '';
-            const partySize = parseInt(row.party_size || row.partySize || row['Party Size'], 10) || 1;
-            const email     = row.email || row.Email || '';
-            const rsvpDeadline = row.rsvp_deadline || row.rsvpDeadline || row['RSVP Deadline'] || '';
+        complete: (results) => {
+          const existingNames = new Set(
+            guests.map(g => `${g.first_name} ${g.last_name}`.trim().toLowerCase())
+          );
+          const existingTables = new Set(seatingTables.map(t => t.name.toLowerCase()));
+          const validation = validateGuestImport(
+            results.data as Record<string, unknown>[],
+            existingNames,
+            existingTables,
+          );
+          setIsImporting(false);
+          e.target.value = '';
 
-            const ceremonyRaw = row.ceremony_invited || row.ceremonyInvited || row['Ceremony Invited'] || '';
-            const ceremonyInvited = ['yes', 'true', '1'].includes(ceremonyRaw.toString().toLowerCase().trim());
-
-            const printedRaw = row.printed_invite || row.printedInvite || row['Printed Invite'] || '';
-            const printedInvite = ['yes', 'true', '1'].includes(printedRaw.toString().toLowerCase().trim());
-
-            const tag = (row.tag || row.Tag || '').toString().trim();
-            const table = (row.table || row.Table || row['Table'] || '').toString().trim();
-
-            // Parse up to 8 named party member column pairs
-            const members: { firstName: string; lastName: string }[] = [];
-            for (let i = 1; i <= MEMBER_SLOTS; i++) {
-              const mFirst = (row[`member_${i}_first_name`] || '').trim();
-              const mLast  = (row[`member_${i}_last_name`]  || '').trim();
-              if (mFirst) members.push({ firstName: mFirst, lastName: mLast });
-            }
-
-            return { firstName, lastName, partySize, email, ceremonyInvited, printedInvite, tag, rsvpDeadline, table, members };
-          }).filter((g) => g.firstName && g.lastName);
-
-          if (parsedGuests.length === 0) {
-            alert("No valid guests found. Make sure your CSV has 'first_name' and 'last_name' columns (or download the template).");
-            setIsImporting(false);
-            e.target.value = '';
+          if (validation.total === 0) {
+            alert("That file has no data rows. Make sure it has 'first_name' and 'last_name' columns (or download the template).");
             return;
           }
-
-          try {
-            const res = await importGuests(parsedGuests);
-            if (res?.error) {
-              alert(res.error);
-            } else {
-              alert(`Successfully imported ${(res as any).importedCount ?? parsedGuests.length} guest(s)!`);
-            }
-          } catch (err: any) {
-            alert(`Error importing guests: ${err.message}`);
-          } finally {
-            setIsImporting(false);
-            e.target.value = '';
-          }
+          setImportPreview(validation);
         },
         error: (error) => {
           alert(`Failed to parse CSV: ${error.message}`);
@@ -722,6 +696,27 @@ export default function GuestManager({
       alert(`Unexpected error: ${err.message}`);
       setIsImporting(false);
       e.target.value = '';
+    }
+  };
+
+  // Confirmed from the preview modal — imports the valid rows only.
+  const confirmImport = async () => {
+    if (!importPreview) return;
+    const payload = toImportPayload(importPreview);
+    if (payload.length === 0) return;
+    setIsImporting(true);
+    try {
+      const res = await importGuests(payload);
+      if (res?.error) {
+        alert(res.error);
+      } else {
+        alert(`Successfully imported ${(res as any).importedCount ?? payload.length} guest(s)!`);
+        setImportPreview(null);
+      }
+    } catch (err: any) {
+      alert(`Error importing guests: ${err.message}`);
+    } finally {
+      setIsImporting(false);
     }
   };
 
@@ -1361,6 +1356,93 @@ export default function GuestManager({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── CSV Import Preview ───────────────────────────── */}
+      {importPreview && (
+        <div className={styles.modalOverlay}>
+          <div className={styles.modal} style={{ maxWidth: '760px', maxHeight: '90vh', overflowY: 'auto' }}>
+            <div className={styles.modalHeader}>
+              <h2>Review Import</h2>
+              <button className={styles.closeButton} onClick={() => setImportPreview(null)}>×</button>
+            </div>
+
+            {/* .form supplies the modal's body padding (matches the other modals) */}
+            <div className={styles.form}>
+            <div className={styles.importSummary}>
+              <div className={`${styles.importStat} ${styles.importStatOk}`}>
+                <span className={styles.importStatValue}>{importPreview.validCount}</span>
+                <span className={styles.importStatLabel}>Will import</span>
+              </div>
+              <div className={`${styles.importStat} ${importPreview.errorCount > 0 ? styles.importStatErr : ''}`}>
+                <span className={styles.importStatValue}>{importPreview.errorCount}</span>
+                <span className={styles.importStatLabel}>Will be skipped</span>
+              </div>
+              <div className={`${styles.importStat} ${importPreview.warningCount > 0 ? styles.importStatWarn : ''}`}>
+                <span className={styles.importStatValue}>{importPreview.warningCount}</span>
+                <span className={styles.importStatLabel}>With warnings</span>
+              </div>
+              <div className={styles.importStat}>
+                <span className={styles.importStatValue}>{importPreview.total}</span>
+                <span className={styles.importStatLabel}>Rows in file</span>
+              </div>
+            </div>
+
+            {importPreview.errorCount > 0 && (
+              <p className={styles.importNote}>
+                Rows with errors are skipped — the rest still import. Fix them in your file and re-import if you need them.
+              </p>
+            )}
+
+            <div className={styles.importRows}>
+              {importPreview.rows.map(({ row, issues, valid }) => {
+                const name = `${row.firstName} ${row.lastName}`.trim() || '(no name)';
+                if (valid && issues.length === 0) return null; // clean rows need no detail
+                return (
+                  <div key={row.rowNumber} className={`${styles.importRow} ${valid ? styles.importRowWarn : styles.importRowErr}`}>
+                    <div className={styles.importRowHead}>
+                      <span className={styles.importRowNum}>Row {row.rowNumber}</span>
+                      <span className={styles.importRowName}>{name}</span>
+                      <span className={valid ? styles.importBadgeWarn : styles.importBadgeErr}>
+                        {valid ? 'Imports with warnings' : 'Skipped'}
+                      </span>
+                    </div>
+                    <ul className={styles.importIssues}>
+                      {issues.map((issue, i) => (
+                        <li key={i} className={issue.level === 'error' ? styles.importIssueErr : styles.importIssueWarn}>
+                          {issue.level === 'error' ? '✕' : '⚠'} {issue.message}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })}
+              {importPreview.rows.every(r => r.valid && r.issues.length === 0) && (
+                <p className={styles.importAllGood}>
+                  ✓ All {importPreview.total} rows look good — nothing to fix.
+                </p>
+              )}
+            </div>
+
+            <div className={styles.modalActions}>
+              <button className={styles.cancelButton} onClick={() => setImportPreview(null)} disabled={isImporting}>
+                Cancel
+              </button>
+              <button
+                className={styles.submitButton}
+                onClick={confirmImport}
+                disabled={isImporting || importPreview.validCount === 0}
+              >
+                {isImporting
+                  ? 'Importing…'
+                  : importPreview.validCount === 0
+                  ? 'Nothing to import'
+                  : `Import ${importPreview.validCount} guest${importPreview.validCount === 1 ? '' : 's'}`}
+              </button>
+            </div>
+            </div>
           </div>
         </div>
       )}

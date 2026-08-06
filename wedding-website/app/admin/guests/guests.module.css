@@ -1112,3 +1112,118 @@
   padding: 0.6rem 1rem;
   font-size: 0.85rem;
 }
+
+/* ── CSV Import Preview ─────────────────────────── */
+.importSummary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+
+.importStat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.7rem 0.5rem;
+  border: 1px solid #e5e7eb;
+  border-radius: var(--radius-md);
+  background: #fafafa;
+}
+.importStatValue {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #374151;
+  font-variant-numeric: tabular-nums;
+}
+.importStatLabel {
+  font-size: 0.72rem;
+  color: #6b7280;
+  text-align: center;
+}
+.importStatOk { background: #ecfdf5; border-color: #a7f3d0; }
+.importStatOk .importStatValue { color: #047857; }
+.importStatErr { background: #fef2f2; border-color: #fecaca; }
+.importStatErr .importStatValue { color: #b91c1c; }
+.importStatWarn { background: #fffbeb; border-color: #fde68a; }
+.importStatWarn .importStatValue { color: #b45309; }
+
+.importNote {
+  font-size: 0.85rem;
+  color: #6b7280;
+  margin-bottom: 0.75rem;
+}
+
+.importRows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-height: 46vh;
+  overflow-y: auto;
+  margin-bottom: 1rem;
+}
+
+.importRow {
+  border: 1px solid #e5e7eb;
+  border-left-width: 3px;
+  border-radius: var(--radius-sm);
+  padding: 0.55rem 0.75rem;
+  background: white;
+}
+.importRowErr { border-left-color: #dc2626; }
+.importRowWarn { border-left-color: #f59e0b; }
+
+.importRowHead {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.importRowNum {
+  font-size: 0.72rem;
+  color: #6b7280;
+  font-variant-numeric: tabular-nums;
+}
+.importRowName {
+  font-weight: 600;
+  color: #374151;
+  flex: 1;
+  min-width: 0;
+}
+.importBadgeErr, .importBadgeWarn {
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-radius: 9999px;
+  padding: 0.1rem 0.45rem;
+  white-space: nowrap;
+}
+.importBadgeErr { color: #b91c1c; background: #fee2e2; }
+.importBadgeWarn { color: #b45309; background: #fef3c7; }
+
+.importIssues {
+  list-style: none;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.importIssueErr, .importIssueWarn {
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+.importIssueErr { color: #b91c1c; }
+.importIssueWarn { color: #92600a; }
+
+.importAllGood {
+  text-align: center;
+  color: #047857;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  border-radius: var(--radius-md);
+  padding: 1rem;
+  font-weight: 500;
+}

@@ -1,0 +1,4 @@
+first_name,last_name,email,party_size,ceremony_invited,printed_invite,tag,rsvp_deadline,table,member_1_first_name,member_1_last_name,member_2_first_name,member_2_last_name
+Alex,Smith,alex@example.com,3,yes,no,Family,2026-09-01,Table 1,Jordan,Smith,Sam,Smith
+Riley,Johnson,riley@example.com,1,no,yes,Friend,,Table 1,,,,
+Morgan,Lee,morgan@example.com,2,yes,no,Work,2026-09-01,Table 2,Casey,Lee,,
