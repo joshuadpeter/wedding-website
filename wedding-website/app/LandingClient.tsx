@@ -413,28 +413,25 @@ export default function LandingClient({
             </div>
           </div>
 
-          {/* Add to calendar — one button, two paths.
-              Phones follow the .ics link: the OS hands it to the default
-              calendar app (Apple/Google) and it carries the 3-day reminder.
-              Desktop browsers can't render text/calendar inline and would just
-              save a file, so they open Google Calendar's web UI instead.
-              The choice happens on click (not render) to avoid a hydration
-              mismatch from user-agent sniffing. */}
-          <div className={styles.calendarCta}>
-            <a
-              href={ceremonyInvited ? '/api/calendar' : '/api/calendar?e=reception'}
-              className={styles.calendarBtn}
-              onClick={e => {
-                const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-                if (!isMobile && googleCalendarUrl) {
-                  e.preventDefault();
-                  window.open(googleCalendarUrl, '_blank', 'noopener,noreferrer');
-                }
-              }}
-            >
-              📅 Add to Calendar
-            </a>
-          </div>
+          {/* Add to calendar — Google Calendar only.
+              An .ics link was tried first (it can embed a reminder), but both
+              Android Chrome and desktop browsers save it as a file rather than
+              opening the calendar app, which is a poor experience for guests.
+              Google's link opens the app on Android and the web UI everywhere
+              else. Trade-off: Google's URL format has no reminder parameter,
+              so guests keep their own default notification. */}
+          {googleCalendarUrl && (
+            <div className={styles.calendarCta}>
+              <a
+                href={googleCalendarUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles.calendarBtn}
+              >
+                📅 Add to Calendar
+              </a>
+            </div>
+          )}
         </div>
       </section>
 

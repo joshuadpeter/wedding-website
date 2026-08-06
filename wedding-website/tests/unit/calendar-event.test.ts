@@ -2,9 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   parseTimeString,
   buildEventTimes,
-  buildIcs,
   buildGoogleCalendarUrl,
-  escapeIcsText,
   utcStamp,
 } from '@/lib/calendar-event';
 
@@ -50,48 +48,24 @@ describe('buildEventTimes', () => {
   });
 });
 
-describe('ICS output', () => {
-  it('contains the required fields with UTC stamps', () => {
-    const ics = buildIcs(input)!;
-    expect(ics).toContain('BEGIN:VCALENDAR');
-    expect(ics).toContain('DTSTART:20261010T180000Z');
-    expect(ics).toContain('DTEND:20261011T020000Z');
-    expect(ics).toContain('SUMMARY:Alex & Jordan — Wedding');
-    expect(ics).toContain('LOCATION:The Venue\\, 1 Seaside Lane');
-    expect(ics).toContain('END:VCALENDAR');
-  });
-  it('escapes ICS special characters', () => {
-    expect(escapeIcsText('a,b;c\nd\\e')).toBe('a\\,b\\;c\\nd\\\\e');
-  });
-  it('utcStamp formats without separators', () => {
+describe('utcStamp', () => {
+  it('formats without separators or milliseconds', () => {
     expect(utcStamp(new Date('2026-10-10T18:00:00.000Z'))).toBe('20261010T180000Z');
   });
 });
 
-describe('reminder (VALARM)', () => {
-  it('emits a 3-day-before alarm when requested', () => {
-    const ics = buildIcs({ ...input, reminderDaysBefore: 3 })!;
-    expect(ics).toContain('BEGIN:VALARM');
-    expect(ics).toContain('TRIGGER:-P3D');
-    expect(ics).toContain('ACTION:DISPLAY');
-    expect(ics).toContain('END:VALARM');
-    // The alarm must sit inside the event, before END:VEVENT.
-    expect(ics.indexOf('BEGIN:VALARM')).toBeLessThan(ics.indexOf('END:VEVENT'));
-  });
-
-  it('omits the alarm when no reminder is set', () => {
-    expect(buildIcs(input)).not.toContain('VALARM');
-    expect(buildIcs({ ...input, reminderDaysBefore: 0 })).not.toContain('VALARM');
-  });
-});
-
-describe('buildGoogleCalendarUrl (desktop path)', () => {
-  it('builds a prefilled template URL with the same UTC window as the ICS', () => {
+describe('buildGoogleCalendarUrl', () => {
+  it('builds a prefilled template URL', () => {
     const url = buildGoogleCalendarUrl(input)!;
     expect(url).toContain('https://calendar.google.com/calendar/render?');
     expect(url).toContain('action=TEMPLATE');
     expect(url).toContain('dates=20261010T180000Z%2F20261011T020000Z');
     expect(url).toContain('text=Alex+%26+Jordan');
+  });
+  it('encodes location and details', () => {
+    const url = buildGoogleCalendarUrl(input)!;
+    expect(url).toContain('location=The+Venue%2C+1+Seaside+Lane');
+    expect(url).toContain('details=');
   });
   it('returns null when the date is unparseable', () => {
     expect(buildGoogleCalendarUrl({ ...input, dateStr: '???' })).toBeNull();
