@@ -284,19 +284,20 @@
 - [x] _Refactor for testability:_ extracted `zonedWallClockToUtc` → `lib/timezones.ts` and `buildGuestNameString` → `lib/guest-name.ts` (pure, re-exported)
 
 ### Tier 1 — Bootstrap / Setup
-- [x] Schema health: `tests/bootstrap/schema-health` runs `supabase/verify.sql`, asserts all 13 PASS (gated on `TEST_DATABASE_URL`)
+- [x] Schema health: `tests/bootstrap/schema-health` runs `supabase/verify.sql`, asserts all **19** PASS (gated on `TEST_DATABASE_URL`)
 - [x] Seed integrity: `tests/bootstrap/seed-json` asserts every `seed.sql` JSON blob parses + ON CONFLICT present (DB-free)
 - [ ] Idempotency: run index block + `seed.sql` twice; assert no errors / no duplicates
 - [ ] Env presence: 4 required vars set; service-role key not `NEXT_PUBLIC_*`
 - [ ] Storage: `wedding-photos` bucket exists + public _(covered by verify.sql check #13)_
 
-### Tier 2a — Unit (pure logic) ✅ (35 tests green)
+### Tier 2a — Unit (pure logic) ✅ (46 tests green)
 - [x] `zonedWallClockToUtc` (incl. a DST case)
-- [x] `buildGuestNameString` (solo / 2 / 3 / 5+ / mixed / blank)
+- [x] `buildGuestNameString` (solo / 2 / 3+ / only-primary / blank — "main & second +N" format)
 - [x] `lib/safe-url` (https pass; javascript/http/malformed reject; map host allowlist)
 - [x] `parseJsonSection` (merge over defaults; fallback on invalid; no mutation)
 - [x] `lib/rate-limit` (limit after N; distinct keys; clientIp parsing)
-- [x] `lib/settings-defaults` (keys match consumers)
+- [x] `lib/settings-defaults` (keys match consumers — 18 RSVP keys)
+- [x] `lib/seating-status` (guest status mapping; member inherits the primary's decline/pending)
 
 ### Tier 2b — Security (Phase 7.5 regression guard) — ✅ verified green vs live server
 - [x] Anon `GET /api/vendor-runsheet` + `/api/invite/test` → 401 (gated on `TEST_BASE_URL`)
@@ -315,11 +316,29 @@
 ### Tier 2d — Post-deploy smoke 🔲
 - [ ] `/`, `/login`, sample `/rsvp/<token>` return 200 + render
 - [ ] Security headers present on live origin
-- [ ] (Optional) Lighthouse CI budget → ties into Phase 9
+- [ ] (Optional) Lighthouse CI budget → ties into Phase 10
 
 > 💡 **Learning note — the `BASE_URL` trap:** the app-URL env var is `TEST_BASE_URL`, not `BASE_URL`. Vite reserves `BASE_URL` (`import.meta.env.BASE_URL`) and statically rewrites `process.env.BASE_URL` to `"/"`, so a var named `BASE_URL` silently never reaches a Vitest test. Also: env-gate at **runtime** (`ctx.skip()`), not `describe.skipIf` — skipIf is evaluated at collection time, before per-run env is applied.
 
-## Phase 9: Final Polish (Pre-Launch) 🔲
+## Phase 9: Ceremony Attendance & Gallery ✅
+
+> Two guest-facing refinements shipped after Phase 8.
+
+### Ceremony Attendance ✅
+> Ceremony-invited guests can opt to attend the reception only, with a ceremony headcount for catering/seating.
+- [x] Schema: `guests.attending_ceremony BOOLEAN` (§13, idempotent) — `NULL` = not asked/legacy (counted as attending), `TRUE` = ceremony, `FALSE` = reception only. `verify.sql` check #7 now expects 5 columns; types updated
+- [x] RSVP form: **"Will you be attending the ceremony?"** — shown only to guests who are **attending** *and* **ceremony-invited**; defaults to yes. Whole-party decision (one answer per invite)
+- [x] Question, hint, and both option labels editable in **Settings → RSVP Page**
+- [x] **Ceremony headcount** stat on the dashboard + guest management (attending heads of ceremony-invited parties that didn't opt out)
+- [x] Guest list Ceremony column shows **"Reception only"**; admin override checkbox in the guest edit modal
+- [x] RSVP page polish: tighter heading/text/button spacing, smaller compact ceremony buttons, and unified button typography (body font, `--text-sm`, weight 500 across all buttons)
+
+### Gallery Carousel ✅
+- [x] Gallery → **expanding-strip carousel** (`app/components/GalleryCarousel.tsx`): equal-width photos in one row; hovering expands one to its measured natural aspect ratio (uncropped) and pushes the rest aside; click opens the lightbox; touch screens get a scroll-snap fallback. Replaced the masonry grid
+- [x] Gallery **hard cap of 20 photos** (`GALLERY_MAX`) with a live `N / 20` count, recommended-count note, and Add tile hidden at the cap
+- [x] 💡 Designed via an interactive mockup + localhost iteration before shipping (hover-expand behaviour and uncropped sizing were both refined from feedback)
+
+## Phase 10: Final Polish (Pre-Launch) 🔲
 - [ ] **Cross-Browser** — Verify on Safari, Firefox
 - [ ] **Lighthouse Audit #2** — Final performance & accessibility audit before launch
 
@@ -328,13 +347,16 @@
 ## Outstanding / Parking Lot
 
 ### Database Migrations
-- [ ] Run schema additions against live Supabase database (if not already applied):
-  - `ALTER TABLE` for CHECK constraint on `rsvp_status`
-  - `ALTER TABLE` for UNIQUE constraint on `wedding_info.section`
-  - `CREATE FUNCTION` for `increment_access_count`
-  - `REVOKE` anon write access + add anon SELECT policy on `wedding_info`
+
+> **Applied to the live DB** (all confirmed via `verify.sql`, which is the source of
+> truth here — re-run it any time; every check should read PASS ✅).
+
+- [x] Core constraints/function: `rsvp_status` CHECK · `wedding_info.section` UNIQUE · `increment_access_count()` · anon write revoked + anon SELECT policy on `wedding_info`
 - [x] **Drop rogue `anon` policies on `vendors`** (verified live via `pg_policies`; only the `wedding_info` public-read policy remains) — Phase 7.5
-- [ ] **Apply Phase 7.5 index block** from `schema.sql` to the live DB (`guest_members(guest_id)`, `guests(rsvp_status)`, `guests(is_active)`) — idempotent, `CREATE INDEX IF NOT EXISTS`
+- [x] **Phase 7.5 index block** (`guest_members(guest_id)`, `guests(rsvp_status)`, `guests(is_active)`) — verify.sql check #5 passing
+- [x] **`GRANT ALL ON public.vendors TO authenticated, service_role`** — fixed the vendor-link 404; now guarded by verify.sql check #14
+- [x] **§12 Seating** (`seating_tables` + `seat_assignments`, CHECK, partial-unique indexes, RLS, grants) — verify.sql checks #15–19
+- [x] **§13 `guests.attending_ceremony BOOLEAN`** (Phase 9) — verify.sql check #7 now expects 5 guest columns
 - [ ] _(New couple only)_ Optionally run `supabase/seed.sql` for starter content — safe (`ON CONFLICT DO NOTHING`)
 
 ### Tech-Debt Follow-ups (from Phase 7.5 review — deferred, not blocking)
@@ -349,17 +371,7 @@
 - [x] Hero label is now an optional `hero_label` setting (blank hides it); hero "&" recoloured gold → silver to match the date
 - [x] Invite `{guest_name}` format → "main & second +N" (e.g. `Alex & Jordan +2`), replacing the "3 names then & N others" style (`lib/guest-name.ts`, unit-tested)
 - [x] Branding settings (accent colour + favicon) — see Tech-Debt Follow-ups above
-- [x] Gallery → **expanding-strip carousel** (`app/components/GalleryCarousel.tsx`): equal-width photos in one row; hovering expands one to its measured natural aspect ratio (uncropped) and pushes the rest aside; click opens the lightbox; touch screens get a scroll-snap fallback. Replaced the masonry grid.
-- [x] Gallery **hard cap of 20 photos** (`GALLERY_MAX`) with a live `N / 20` count, recommended-count note, and Add tile hidden at the cap
-
-### Ceremony Attendance (Phase 9) ✅
-> Ceremony-invited guests can opt to attend the reception only, with a ceremony headcount for catering/seating.
-- [x] Schema: `guests.attending_ceremony BOOLEAN` (§13, idempotent) — `NULL` = not asked/legacy (counted as attending), `TRUE` = ceremony, `FALSE` = reception only. `verify.sql` check #7 now expects 5 columns; types updated
-- [x] RSVP form: **"Will you be attending the ceremony?"** — shown only to guests who are **attending** *and* **ceremony-invited**; defaults to yes. Whole-party decision (one answer per invite)
-- [x] Question, hint, and both option labels editable in **Settings → RSVP Page**
-- [x] **Ceremony headcount** stat on the dashboard + guest management (attending heads of ceremony-invited parties that didn't opt out)
-- [x] Guest list Ceremony column shows **"Reception only"**; admin override checkbox in the guest edit modal
-- [x] RSVP page polish: tighter heading/text/button spacing, smaller compact ceremony buttons, and unified button typography (body font, `--text-sm`, weight 500 across all buttons)
+- [x] Gallery carousel + 20-photo cap — _promoted to Phase 9 above_
 
 ### Future Considerations
 - [ ] **Travel & Accommodations** — Section with hotel and travel info

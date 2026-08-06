@@ -497,6 +497,54 @@
   justify-items: center;
 }
 
+/* ── Add to Calendar ── */
+.calendarCta {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+  margin-block-start: var(--space-lg);
+}
+
+.calendarBtn,
+.calendarBtnGhost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.6rem 1.3rem;
+  border-radius: var(--radius-full, 999px);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: none;
+  transition: all var(--duration-normal, 0.25s) var(--ease-smooth, ease);
+}
+
+.calendarBtn {
+  background: var(--color-accent);
+  color: white;
+  border: 1px solid var(--color-accent);
+}
+
+.calendarBtn:hover {
+  background: var(--color-accent-dark, var(--color-text-heading));
+  border-color: var(--color-accent-dark, var(--color-text-heading));
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--color-accent) 30%, transparent);
+}
+
+.calendarBtnGhost {
+  background: transparent;
+  color: var(--color-accent-dark, var(--color-accent));
+  border: 1px solid color-mix(in srgb, var(--color-accent) 50%, transparent);
+}
+
+.calendarBtnGhost:hover {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+}
+
 .detailCard {
   width: 100%;
   max-width: 320px;

@@ -3,7 +3,7 @@ import {
   loadFonts, getFontConfig, getImageAsDataUrl,
   fetchWeddingConfig, fetchGuestByToken, buildGuestNameString,
   getInviteDimensions, formatDeadline,
-  buildLayerContext, renderLayerJsx, getEffectiveLayers,
+  buildLayerContext, renderLayersJsx, getEffectiveLayers,
 } from '../../utils';
 
 export const runtime = 'nodejs';
@@ -94,7 +94,7 @@ export async function GET(
           </div>
 
           {/* Content — absolutely positioned layers */}
-          {layers.map(l => renderLayerJsx(l, renderCtx))}
+          {renderLayersJsx(layers, renderCtx)}
         </div>
       ),
       {
