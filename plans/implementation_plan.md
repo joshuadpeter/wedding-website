@@ -70,12 +70,16 @@ graph TB
 | `attending_count` | INT | How many from this invite are attending |
 | `dietary_restrictions` | TEXT | Free-text dietary notes |
 | `message` | TEXT | Optional message from guest |
-| `table_assignment` | VARCHAR | Seating chart reference (nullable) |
+| `table_assignment` | VARCHAR | Legacy party-level seating note. Superseded by `seat_assignments` (per-person) in Phase 8 |
 | `invite_sent_at` | TIMESTAMP | When the invite was sent |
 | `rsvp_responded_at` | TIMESTAMP | When they responded |
 | `token_expires_at` | TIMESTAMP | Token expiration date |
 | `access_count` | INT | How many times the link was accessed |
 | `last_accessed_at` | TIMESTAMP | Last access timestamp |
+| `ceremony_invited` | BOOLEAN | FALSE = reception-only invite, TRUE = ceremony + reception |
+| `attending_ceremony` | BOOLEAN | **Phase 9.** Their answer to "will you attend the ceremony?" — `NULL` = not asked / legacy (counted as attending), `TRUE` = ceremony, `FALSE` = reception only. Whole-party |
+| `printed_invite` | BOOLEAN | Receives a physical 5×7 printed invite |
+| `tag` | TEXT | Free-form grouping tag (e.g. "Family", "Bride Party") |
 | `is_active` | BOOLEAN | Can deactivate shared/compromised tokens |
 | `created_at` | TIMESTAMP | Record creation time |
 
@@ -134,11 +138,34 @@ graph TB
 | `sort_order` | INT | Display order within the party |
 | `is_active` | BOOLEAN | Soft delete |
 
-### Indexes (Phase 7.5)
-`guest_members(guest_id)` · `guests(rsvp_status)` · `guests(is_active)` — plus the
-implicit indexes on primary keys and the unique `invite_token` columns. Added because
-`guest_members` is joined on every RSVP/guest-list load, and the guest filters are hot
-paths (and Phase 8 seating queries will lean on them).
+### `seating_tables` / `seat_assignments` Tables (Phase 8 — ✅ Implemented)
+
+| `seating_tables` | Type | Description |
+|:-----------------|:-----|:------------|
+| `id` | UUID (PK) | Table ID |
+| `name` | VARCHAR | Display name (e.g. "Table 1", "Sweetheart") |
+| `capacity` | INT | Seat limit — enforced by the app, not a DB constraint |
+| `sort_order` | INT | Board display order (drag-to-reorder) |
+
+| `seat_assignments` | Type | Description |
+|:-------------------|:-----|:------------|
+| `id` | UUID (PK) | Assignment ID |
+| `table_id` | UUID (FK → seating_tables, **indexed**) | Cascade delete |
+| `guest_id` | UUID (FK → guests) | Set for a primary guest |
+| `guest_member_id` | UUID (FK → guest_members) | Set for a party member |
+
+> **Polymorphic, per-person.** Exactly one of `guest_id` / `guest_member_id` is set,
+> enforced by the `one_assignee` CHECK. Partial-unique indexes (`uniq_seat_guest`,
+> `uniq_seat_member`) guarantee nobody is seated twice. Both tables are
+> authenticated-only with **no anon policy** — the public seat finder reads them
+> through the service-role client server-side.
+
+### Indexes (Phase 7.5 + 8)
+`guest_members(guest_id)` · `guests(rsvp_status)` · `guests(is_active)` ·
+`seat_assignments(table_id)` + the partial-unique seat indexes — plus the implicit
+indexes on primary keys and the unique `invite_token` columns. Added because
+`guest_members` is joined on every RSVP/guest-list load, and the guest filters and
+seating lookups are hot paths.
 
 ---
 
@@ -152,7 +179,7 @@ paths (and Phase 8 seating queries will lean on them).
 
 ---
 
-### Phase 6 — Settings UX & Invite Editor v2 (CURRENT)
+### Phase 6 — Settings UX & Invite Editor v2 ✅
 
 > Two upgrades: (1) Convert the settings sidebar to a dropdown for more content space, and (2) rebuild the invite editor with a dynamic text layer system.
 
@@ -437,23 +464,29 @@ Each layer is an **expandable row** in a list:
 
 ---
 
-### Phase 8 — Seating Chart & Venue Entry
+### Phase 8 — Seating Chart & Venue Entry ✅
 
 > End-to-end table management for admins, and seamless seat finding for guests arriving at the venue.
+>
+> **Design decisions taken:** assignments are **per-person** (primary guest *and* each
+> party member, via the polymorphic `seat_assignments` table); the venue QR shows the
+> **full** seating list rather than an own-seat-only lookup.
 
-#### 1. Admin: Table Management (`/admin/seating`)
-- **Table Setup:** Ability to define tables with custom names/numbers (e.g., "Table 1", "Sweetheart Table") and capacity limits.
-- **Assignment Interface:** Visual interface to assign "Attending" guests (and their party members) to tables.
-- **Filtering:** Easily filter for "Attending but Unassigned" guests to ensure no one is missed.
-- **Export:** Generate a PDF or CSV of the final seating chart to hand to the caterer/venue.
+#### 1. Admin: Seating Board (`/admin/seating`) ✅
+- **Drag-and-drop board** — a "To be seated" pool (grouped and colour-coded by party) beside a grid of table cards, so the whole room is visible at once. Drag an individual *or* a whole party header; drag between tables or back to the pool to unseat. Tap-a-guest-then-a-table fallback on touch devices.
+- **Capacity enforced** client-side (full tables refuse the drop) *and* re-checked server-side in `assignSeat`; all moves optimistic with revert-on-error.
+- **Table CRUD** in a collapsible "Manage tables" panel (name, capacity, live occupancy), plus **drag-to-reorder** table cards persisting `sort_order`.
+- **RSVP status flags** — the board loads *all* active guests and flags `no RSVP` / `not attending` (a member inherits the primary's decline/pending). Anyone seated who later declines is flagged on the seat, on the table (`⚠ n`), and in a toolbar warning. Multi-select status filters over the pool.
+- **Export:** CSV of the chart, plus a printable **traditional seating chart** at `/seating-chart` (admin-only, own auth check, print/save-as-PDF).
 
-#### 2. Guest: Individual Seat Finder (Personal QR)
-- When a guest scans their personal RSVP QR code *after* the seating chart is finalised, their personalised landing page will display their assigned table number.
+#### 2. Guest: Individual Seat Finder (Personal QR) ✅
+- The RSVP confirmation and already-responded screens show the guest **their own table** — a single "Your Table" when the attending party shares one, otherwise a per-person list.
+- Gated behind an admin **visibility toggle** (`seating_visible`) so tentative seating is never revealed early.
 
-#### 3. Guest: Global Seat Finder (Venue QR)
-- A new public, mobile-first route (e.g., `/seating` or `/find-seat`).
-- Admins can print a single **"Global Venue QR Code"** for a sign at the venue entrance.
-- Guests scan this code to open a searchable directory, type their name, and instantly reveal their table assignment.
+#### 3. Guest: Global Seat Finder (Venue QR) ✅
+- Public, mobile-first `/seating` route — **server-rendered via the service-role client** (no anon DB access), `force-dynamic`, `noindex`.
+- **"Venue QR"** generator on the board produces a downloadable PNG for the entrance sign.
+- Searchable directory grouped by table; exposes **only names + table** (never email/phone/dietary/notes).
 
 ---
 
@@ -548,7 +581,23 @@ wedding-website/
 
 ---
 
-### Phase 9 — Final Polish (Pre-Launch)
+### Phase 9 — Ceremony Attendance & Gallery ✅
+
+> Two guest-facing refinements shipped after Phase 8.
+
+#### 1. Ceremony attendance ✅
+- **Schema §13:** `guests.attending_ceremony BOOLEAN` (idempotent migration). `NULL` = not asked / legacy (**counted as attending**, so existing totals don't drop), `TRUE` = ceremony, `FALSE` = reception only. `verify.sql` check #7 now expects 5 guest columns.
+- **RSVP:** "Will you be attending the ceremony?" — shown only to guests who are **attending** *and* **ceremony-invited**; a **whole-party** answer defaulting to yes. Question, hint, and both option labels are editable in Settings → RSVP Page.
+- **Admin:** a **Ceremony headcount** stat on the dashboard and guest management (attending heads of ceremony-invited parties that didn't opt out); the guest-list Ceremony column shows **"Reception only"**; an override checkbox in the guest edit modal.
+- **RSVP page polish:** tighter heading→text→button spacing, compact secondary ceremony buttons, and unified button typography (body font, `--text-sm`, weight 500).
+
+#### 2. Gallery carousel ✅
+- Replaced the masonry grid with an **expanding-strip carousel** (`app/components/GalleryCarousel.tsx`): equal-width photos in one row; hovering expands one to its **measured natural aspect ratio** (so it shows uncropped) and compresses the rest aside. Click still opens the lightbox; touch screens get a scroll-snap fallback.
+- **Hard cap of 20 photos** (`GALLERY_MAX`) with a live `N / 20` count, a recommended-count note, the Add tile hidden at the cap, and over-limit batches trimmed.
+
+---
+
+### Phase 10 — Final Polish (Pre-Launch) 🔲
 
 > Last pass before the wedding — cross-browser QA and performance audit.
 
@@ -563,7 +612,11 @@ wedding-website/
 > **Domain Name:** Do you have a custom domain in mind? (e.g., `janeandjohn2026.com`). Vercel provides free `*.vercel.app` subdomains, but a custom domain makes the QR codes and invitations look much more polished.
 
 > [!TIP]
-> **Seating Chart Privacy:** For the Global Venue QR Code, do you want guests to see a full alphabetical list of *everyone's* seats (traditional approach), or should they only see their own seat after successfully searching for their name (privacy-first approach)?
+> ~~**Seating Chart Privacy:** full list vs. own-seat-only for the Global Venue QR?~~
+> **Resolved (Phase 8):** the **full list** (traditional approach). `/seating` shows every
+> table and its guests with client-side name search. Only names + table are exposed, and
+> the page is `noindex`. Guests also see their own table on their RSVP confirmation once
+> the admin enables the `seating_visible` toggle.
 
 ---
 
@@ -574,12 +627,18 @@ wedding-website/
 - Verify Global Seat Finder search correctly matches names.
 - Verify Vendor meals do not leak into Guest RSVP totals.
 - Verify invite editor saves/loads positions correctly across page refresh.
+- Verify the ceremony headcount counts only attending, ceremony-invited parties that
+  didn't opt out — and that legacy `NULL` rows still count as attending.
+- _Covered by unit tests today:_ RSVP-status derivation (`lib/seating-status.ts`),
+  invite guest-name formatting, timezone conversion, settings-defaults shape.
 
 ### Manual Verification
 - Open the Invite Editor, drag text layers, save, then generate an actual invite image to confirm positions match.
 - Generate the Venue Entry QR, scan it on a physical phone, and test searching for a guest.
 - Log into Admin, create tables, assign guests, and generate the export.
 - Create a vendor, access the vendor RSVP link, submit staff count, and verify the admin dashboard updates correctly.
+- RSVP as a ceremony-invited guest, choose **Reception only**, and confirm the guest list shows it and the Ceremony headcount drops accordingly.
+- Enable **"Guests can see seats"** and confirm the guest's table appears on their RSVP confirmation (and is hidden when the toggle is off).
 - Run the **final Lighthouse audit**.
 
 ---
@@ -592,7 +651,8 @@ wedding-website/
 | **Phase 6** | ✅ Done | **Settings dropdown + Invite Editor v2 (dynamic text layers)** |
 | **Phase 7** | ✅ Done | **Vendor Management, RSVP Flow, Form Settings, PDF Run-Sheet** |
 | **Phase 7.5** | ✅ Done | **Security hardening, configurable time zone, quality cleanups, de-brand for resale + docs** |
-| **Phase 8** | 🔄 In progress | **Seating** — schema + admin table management/per-person assignment done; public venue finder + personal-QR + export pending |
-| **Phase T** | 🔄 In progress | **Automated Testing Suite** — unit (35 ✅) + bootstrap (seed/verify) + security (✅ vs live) + CI done; E2E pending |
-| **Phase 9** | 🔲 Planned | **Final Polish — Cross-Browser QA & Lighthouse Audit** |
+| **Phase 8** | ✅ Done | **Seating** — drag-and-drop board (per-person, capacity, RSVP flags), guest-management + CSV seating, printable chart, personal seat + visibility toggle, public venue finder & QR |
+| **Phase 9** | ✅ Done | **Ceremony attendance** (RSVP question, headcount stat, admin override) **+ gallery carousel** with a 20-photo cap |
+| **Phase T** | 🔄 In progress | **Automated Testing Suite** — unit (46 ✅) + bootstrap (seed/verify) + security (✅ vs live) + CI done; E2E (Playwright + test project) pending |
+| **Phase 10** | 🔲 Planned | **Final Polish — Cross-Browser QA & Lighthouse Audit** |
 | **🎯 Wedding** | **October 10, 2026** | **🎉** |
