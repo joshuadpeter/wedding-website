@@ -3,7 +3,9 @@
 import React, { useState, useRef, useEffect, useActionState } from 'react';
 import { addGuest, deleteGuest, importGuests, type MemberInput } from './actions';
 import { assignSeat, unassignSeat } from '../seating/actions';
-import { validateGuestImport, toImportPayload, type ImportValidation } from '@/lib/guest-import';
+import { validateGuestImport, toImportPayload, buildImportTemplateCsv, type ImportValidation } from '@/lib/guest-import';
+import { buildGuestExportRows } from '@/lib/guest-export';
+import { downloadTextFile, downloadBlob } from '@/lib/browser-download';
 import { computeGuestStats, StatsBar } from '../StatsBar';
 import styles from './guests.module.css';
 import MemberEditor from './components/MemberEditor';
@@ -144,66 +146,15 @@ export default function GuestManager({
 
   const exportCsv = async () => {
     const { default: Papa } = await import('papaparse');
-    const csvData = guests.map(g => ({
-      'First Name': g.first_name,
-      'Last Name': g.last_name,
-      'Email': g.email || '',
-      'Party Size': g.party_size,
-      'Ceremony Invited': g.ceremony_invited ? 'Yes' : 'No',
-      'Printed Invite': g.printed_invite ? 'Yes' : 'No',
-      'Tag': g.tag || '',
-      'Table': seatingSummary(g) || '',
-      'Status': g.rsvp_status,
-      'Attending Count': g.attending_count || 0,
-      'Message': g.message || '',
-      'Link': `${baseUrl}/rsvp/${g.invite_token}`
-    }));
-
-    const csv = Papa.unparse(csvData);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', 'wedding_guest_list.csv');
-    link.click();
-    URL.revokeObjectURL(url);
+    const rows = buildGuestExportRows(guests, {
+      baseUrl,
+      tableFor: g => seatingSummary(g as GuestWithMembers),
+    });
+    downloadTextFile(Papa.unparse(rows), 'wedding_guest_list.csv');
   };
 
   const downloadTemplate = () => {
-    const MEMBER_SLOTS = 8;
-    const memberHeaders: string[] = [];
-    for (let i = 1; i <= MEMBER_SLOTS; i++) {
-      memberHeaders.push(`member_${i}_first_name`, `member_${i}_last_name`);
-    }
-
-    const headers = [
-      'first_name', 'last_name', 'email',
-      'party_size', 'ceremony_invited', 'printed_invite', 'tag', 'rsvp_deadline', 'table',
-      ...memberHeaders,
-    ];
-
-    // Two example rows
-    const examples = [
-      [
-        'Jane', 'Smith', 'jane@example.com',
-        '3', 'yes', 'no', 'Family', '2026-09-01', 'Table 1',
-        'John', 'Smith', 'Mary', 'Smith', '', '', '', '', '', '', '', '', '', '', '', '',
-      ],
-      [
-        'Alex', 'Johnson', 'alex@example.com',
-        '1', 'no', 'yes', 'Friend', '', '',
-        ...Array(MEMBER_SLOTS * 2).fill(''),
-      ],
-    ];
-
-    const csv = [headers, ...examples].map(row => row.map(v => `"${v}"`).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', 'guest_import_template.csv');
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadTextFile(buildImportTemplateCsv(), 'guest_import_template.csv');
   };
 
   // Parse + validate the file, then show a preview. Nothing is written until
@@ -352,14 +303,7 @@ export default function GuestManager({
       }
       setZipProgress('Building ZIP…');
       const content = await zip.generateAsync({ type: 'blob' });
-      const url = URL.createObjectURL(content);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `invites_${new Date().toISOString().slice(0, 10)}.zip`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadBlob(content, `invites_${new Date().toISOString().slice(0, 10)}.zip`);
       setZipProgress(null);
     } catch (err: any) {
       alert(`ZIP download failed: ${err.message}`);
@@ -398,14 +342,7 @@ export default function GuestManager({
       setPdfProgress('Building PDF…');
       const pdfBytes = await (await pdf).save();
       const blob = new Blob([pdfBytes as unknown as Uint8Array<ArrayBuffer>], { type: 'application/pdf' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `printed_invites_${new Date().toISOString().slice(0, 10)}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadBlob(blob, `printed_invites_${new Date().toISOString().slice(0, 10)}.pdf`);
       setPdfProgress(null);
     } catch (err: any) {
       alert(`PDF generation failed: ${err.message}`);
@@ -1080,14 +1017,7 @@ export default function GuestManager({
                       const res = await fetch(`/api/invite/${selectedGuestForInvite.invite_token}/p${invitePage}`);
                       if (!res.ok) throw new Error(`Server returned ${res.status}`);
                       const blob = await res.blob();
-                      const url = URL.createObjectURL(blob);
-                      const a = document.createElement('a');
-                      a.href = url;
-                      a.download = `${selectedGuestForInvite.last_name}_invite_p${invitePage}.png`;
-                      document.body.appendChild(a);
-                      a.click();
-                      document.body.removeChild(a);
-                      setTimeout(() => URL.revokeObjectURL(url), 1000);
+                      downloadBlob(blob, `${selectedGuestForInvite.last_name}_invite_p${invitePage}.png`);
                     } catch (err: any) {
                       alert(`Download failed: ${err.message}`);
                     }
@@ -1107,14 +1037,7 @@ export default function GuestManager({
                         const res = await fetch(`/api/invite/${selectedGuestForInvite.invite_token}/p${pg}`);
                         if (!res.ok) throw new Error(`Server returned ${res.status}`);
                         const blob = await res.blob();
-                        const url = URL.createObjectURL(blob);
-                        const a = document.createElement('a');
-                        a.href = url;
-                        a.download = `${selectedGuestForInvite.last_name}_invite_p${pg}.png`;
-                        document.body.appendChild(a);
-                        a.click();
-                        document.body.removeChild(a);
-                        setTimeout(() => URL.revokeObjectURL(url), 1000);
+                        downloadBlob(blob, `${selectedGuestForInvite.last_name}_invite_p${pg}.png`);
                       }
                     } catch (err: any) {
                       alert(`Download failed: ${err.message}`);
