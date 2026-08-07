@@ -449,7 +449,8 @@ Each layer is an **expandable row** in a list:
   - 💡 **Concept — DRY defaults:** duplicated default objects silently drift apart; centralizing them means a copy change can't disagree with a read.
 - `papaparse` converted to a dynamic `import()` (out of the initial bundle); removed unused deps `html2pdf.js` + `jimp` (pruned ~1,143 lockfile lines); added a public `app/error.tsx` boundary.
 - **Since resolved** (were deferred here): unified the server-action error contract (`deleteGuest`/`deleteVendor` return `{ error }`), and fixed the `database.types.ts` drift by hand against `schema.sql` (no CLI creds for `supabase gen types`). Also shipped **accent-colour + favicon** as `theme` settings.
-- **Still deliberately deferred** (documented, not silently skipped): splitting the large manager components, and moving to a nonce-based CSP. Each carries risk disproportionate to reward right now.
+- **Still deliberately deferred**: splitting the large manager components — now lower risk, since the E2E suite provides a regression net.
+- **Decided against**: nonce-based CSP. `'unsafe-inline'` remains in `script-src`. There is no HTML-injection sink in the app for a nonce to protect, while the change would move CSP into per-request middleware where a mistake renders the site blank. Revisit only if a security review requires it.
   - 💡 **Concept — judgment over checklist:** a "cleanup" that's lateral churn (or risky to verify) on a live production app is worth deferring with a written rationale rather than doing for completeness.
 
 #### E. De-brand for Resale + Documentation ✅

@@ -220,7 +220,7 @@
 - [x] Add public `app/error.tsx` boundary
 - [x] Unify server-action error contract (`deleteGuest`/`deleteVendor` now return `{ error }` like the others) — _done_
 - [x] Fix `database.types.ts` drift vs. `schema.sql` — _done (see Tech-Debt Follow-ups)_
-- [ ] _Deferred:_ split large manager components (`GuestManager` ~1584, `SettingsForm` ~1238, `VendorManager` ~888 LOC); nonce-based CSP
+- [ ] _Deferred:_ split large manager components (`GuestManager` ~1584, `SettingsForm` ~1238, `VendorManager` ~888 LOC). _Nonce-based CSP: decided against — see Tech-Debt Follow-ups._
 
 ### De-brand for Resale + Docs ✅
 - [x] `generateMetadata()` builds SEO/OG from settings (`lib/wedding-meta.ts`); same for invite-not-found + vendor run-sheet PDF
@@ -364,7 +364,7 @@
 - [x] Fix `lib/database.types.ts` drift vs. `schema.sql` — removed phantom `guests.rsvp_deadline`, corrected `access_logs` (`guest_id` → `invite_token`, `ip_address` non-null), added `admin_users.role`. Reconciled by hand (no CLI creds available); added a header note on regenerating with `supabase gen types` when linked
 - [x] Unify server-action error contract — `deleteGuest`/`deleteVendor` now return `{ error }`/`{ success }` like the others; callers check `res?.error`
 - [ ] Split the large manager components (`GuestManager` ~1584 LOC, `SettingsForm` ~1238, `VendorManager` ~888) — **next up**; the E2E suite now provides the safety net
-- [ ] Move to a nonce-based CSP `script-src` (currently allows `'unsafe-inline'` for Next hydration)
+- [~] ~~Move to a nonce-based CSP `script-src`~~ — **decided against (Aug 2026).** `'unsafe-inline'` stays. Rationale: the app has **no HTML-injection sink** (no `dangerouslySetInnerHTML`, no user-supplied HTML rendered; output goes through React escaping or Satori text), so a nonce would guard a hole that doesn't exist. Against that, CSP would have to move into `proxy.ts` and be generated per request, and a mistake blocks scripts and renders the site **blank** — a failure only visible in a browser console. `style-src` would still need `'unsafe-inline'` for React inline styles either way, so it's a partial win at best. Revisit only if a buyer's security review requires it.
 - [x] Expose **accent colour + favicon** as settings (admin → Settings → Branding); accent injected on `<html>` with derived dark/light shades, favicon via `generateMetadata`. Values validated in `lib/theme.ts`. _Fonts still hard-coded via `next/font` — a larger follow-up._
 - [x] Removed the render-blocking Google Fonts `@import` from 3 CSS modules — `lib/google-fonts.ts` now emits a `<link>` for only the families a page needs. Vendor RSVP page went from **12 families to 2**; the full picker set loads only on admin settings
 
