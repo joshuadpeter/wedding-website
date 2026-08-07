@@ -6,6 +6,8 @@ import { assignSeat, unassignSeat } from '../seating/actions';
 import { validateGuestImport, toImportPayload, buildImportTemplateCsv, type ImportValidation } from '@/lib/guest-import';
 import { buildGuestExportRows } from '@/lib/guest-export';
 import { downloadTextFile, downloadBlob } from '@/lib/browser-download';
+import { useGuestFilters } from './hooks/useGuestFilters';
+import { useBulkSelection } from './hooks/useBulkSelection';
 import { computeGuestStats, StatsBar } from '../StatsBar';
 import styles from './guests.module.css';
 import MemberEditor from './components/MemberEditor';
@@ -79,7 +81,8 @@ export default function GuestManager({
   const [inviteDownloading, setInviteDownloading] = useState(false);
 
   // Phase 4b: Multi-selection
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const selection = useBulkSelection();
+  const { selectedIds } = selection;
   const [bulkDeleteProgress, setBulkDeleteProgress] = useState<string | null>(null);
 
   // Phase 4c/4d: ZIP / PDF progress
@@ -87,11 +90,10 @@ export default function GuestManager({
   const [pdfProgress, setPdfProgress] = useState<string | null>(null);
 
   // Phase 5a: Search & Filter
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'attending' | 'declined'>('all');
-  const [ceremonyFilter, setCeremonyFilter] = useState<'all' | 'yes' | 'no'>('all');
-  const [printedFilter, setPrintedFilter] = useState<'all' | 'yes' | 'no'>('all');
-  const [tagFilter, setTagFilter] = useState<string>('all');
+  const {
+    filters, filteredGuests, tags: uniqueTags, isFiltered: hasActiveFilters, reset: resetFilters,
+    setSearch, setStatus, setCeremony, setPrinted, setTag,
+  } = useGuestFilters(guests);
 
   // Phase 5b: View toggle (persisted)
   const [compactView, setCompactView] = useState(() => {
@@ -245,7 +247,7 @@ export default function GuestManager({
       alert(res.error);
     } else {
       setGuests(prev => prev.filter(g => g.id !== id));
-      setSelectedIds(prev => { const next = new Set(prev); next.delete(id); return next; });
+      selection.deselect(id);
     }
     setIsDeleting(false);
     setConfirmDeleteId(null);
@@ -264,24 +266,10 @@ export default function GuestManager({
       // On error, leave the guest in the list and continue with the rest.
     }
     setBulkDeleteProgress(null);
-    setSelectedIds(new Set());
+    selection.clear();
   };
 
   // Phase 4b: Selection helpers
-  const toggleSelect = (id: string) => {
-    setSelectedIds(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
-  };
-  const toggleSelectAll = () => {
-    if (selectedIds.size === guests.length) {
-      setSelectedIds(new Set());
-    } else {
-      setSelectedIds(new Set(guests.map(g => g.id)));
-    }
-  };
 
   // Phase 4c: ZIP download (operates on subset or all guests)
   const handleZipDownload = async (subset?: GuestWithMembers[]) => {
@@ -379,40 +367,6 @@ export default function GuestManager({
       return `${guest.attending_count} / ${guest.party_size} attending`;
     }
     return null;
-  };
-
-  // Phase 5a: Filtered guests
-  const filteredGuests = guests.filter(g => {
-    // Text search (name or email)
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      const nameMatch = `${g.first_name} ${g.last_name}`.toLowerCase().includes(q);
-      const emailMatch = g.email?.toLowerCase().includes(q);
-      if (!nameMatch && !emailMatch) return false;
-    }
-    // Status filter
-    if (statusFilter !== 'all' && g.rsvp_status !== statusFilter) return false;
-    // Ceremony filter
-    if (ceremonyFilter === 'yes' && !g.ceremony_invited) return false;
-    if (ceremonyFilter === 'no' && g.ceremony_invited) return false;
-    // Printed filter
-    if (printedFilter === 'yes' && !g.printed_invite) return false;
-    if (printedFilter === 'no' && g.printed_invite) return false;
-    // Tag filter
-    if (tagFilter !== 'all' && (g.tag || '') !== tagFilter) return false;
-    return true;
-  });
-
-  // Compute unique tags for the filter dropdown
-  const uniqueTags = Array.from(new Set(guests.map(g => g.tag).filter(Boolean) as string[])).sort();
-
-  const hasActiveFilters = searchQuery || statusFilter !== 'all' || ceremonyFilter !== 'all' || printedFilter !== 'all' || tagFilter !== 'all';
-  const resetFilters = () => {
-    setSearchQuery('');
-    setStatusFilter('all');
-    setCeremonyFilter('all');
-    setPrintedFilter('all');
-    setTagFilter('all');
   };
 
   // Phase 5c: Summary stats (computed from ALL guests, not filtered)
@@ -518,7 +472,7 @@ export default function GuestManager({
             </button>
             <button
               className={styles.bulkDeselectBtn}
-              onClick={() => setSelectedIds(new Set())}
+              onClick={selection.clear}
             >
               Deselect All
             </button>
@@ -532,27 +486,27 @@ export default function GuestManager({
           type="text"
           className={styles.searchInput}
           placeholder="Search by name or email…"
-          value={searchQuery}
-          onChange={e => setSearchQuery(e.target.value)}
+          value={filters.search}
+          onChange={e => setSearch(e.target.value)}
         />
-        <select className={styles.filterSelect} value={statusFilter} onChange={e => setStatusFilter(e.target.value as typeof statusFilter)}>
+        <select className={styles.filterSelect} value={filters.status} onChange={e => setStatus(e.target.value as never)}>
           <option value="all">All Statuses</option>
           <option value="pending">Pending</option>
           <option value="attending">Attending</option>
           <option value="declined">Declined</option>
         </select>
-        <select className={styles.filterSelect} value={ceremonyFilter} onChange={e => setCeremonyFilter(e.target.value as typeof ceremonyFilter)}>
+        <select className={styles.filterSelect} value={filters.ceremony} onChange={e => setCeremony(e.target.value as never)}>
           <option value="all">All Ceremony</option>
           <option value="yes">Ceremony: Yes</option>
           <option value="no">Ceremony: No</option>
         </select>
-        <select className={styles.filterSelect} value={printedFilter} onChange={e => setPrintedFilter(e.target.value as typeof printedFilter)}>
+        <select className={styles.filterSelect} value={filters.printed} onChange={e => setPrinted(e.target.value as never)}>
           <option value="all">All Invite Types</option>
           <option value="yes">Printed Only</option>
           <option value="no">Digital Only</option>
         </select>
         {uniqueTags.length > 0 && (
-          <select className={styles.filterSelect} value={tagFilter} onChange={e => setTagFilter(e.target.value)}>
+          <select className={styles.filterSelect} value={filters.tag} onChange={e => setTag(e.target.value)}>
             <option value="all">All Tags</option>
             {uniqueTags.map(t => <option key={t} value={t}>{t}</option>)}
           </select>
@@ -594,20 +548,8 @@ export default function GuestManager({
                 <input
                   type="checkbox"
                   className={styles.selectCheckbox}
-                  checked={filteredGuests.length > 0 && filteredGuests.every(g => selectedIds.has(g.id))}
-                  onChange={() => {
-                    const allFiltered = filteredGuests.map(g => g.id);
-                    const allSelected = allFiltered.every(id => selectedIds.has(id));
-                    if (allSelected) {
-                      setSelectedIds(prev => {
-                        const next = new Set(prev);
-                        allFiltered.forEach(id => next.delete(id));
-                        return next;
-                      });
-                    } else {
-                      setSelectedIds(prev => new Set([...prev, ...allFiltered]));
-                    }
-                  }}
+                  checked={selection.allSelected(filteredGuests.map(g => g.id))}
+                  onChange={() => selection.toggleAll(filteredGuests.map(g => g.id))}
                   aria-label="Select all visible guests"
                 />
               </th>
@@ -633,7 +575,7 @@ export default function GuestManager({
                       type="checkbox"
                       className={styles.selectCheckbox}
                       checked={selectedIds.has(guest.id)}
-                      onChange={() => toggleSelect(guest.id)}
+                      onChange={() => selection.toggle(guest.id)}
                       aria-label={`Select ${guest.first_name} ${guest.last_name}`}
                     />
                   </td>
