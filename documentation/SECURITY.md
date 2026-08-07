@@ -61,8 +61,20 @@ is `'none'` (anti-clickjacking) and `object-src` is `'none'`.
 > the self-hosted `public/fonts/GreatVibes-Regular.ttf` instead. Prefer self-hosting
 > assets over widening the CSP.
 >
-> `script-src` includes `'unsafe-inline'` (required by Next.js hydration without a
-> nonce setup). Moving to a nonce-based policy is the main remaining CSP hardening.
+> `script-src` includes `'unsafe-inline'`, which Next.js requires for hydration
+> unless you adopt per-request nonces.
+>
+> **Decision (Aug 2026): staying with `'unsafe-inline'`.** A nonce limits the
+> blast radius of HTML injection — but this app has no injection sink to exploit:
+> no `dangerouslySetInnerHTML`, no user-supplied HTML rendered, and all output
+> passes through React escaping or Satori text. Against that non-benefit, nonces
+> require generating the CSP per request in `proxy.ts`, where a mistake blocks
+> scripts and renders the site blank — a failure mode visible only in a browser
+> console. `style-src` would still need `'unsafe-inline'` for React's inline
+> styles regardless, so it would be a partial win at best.
+>
+> Revisit if the app ever renders untrusted HTML, or if a buyer's security review
+> requires it.
 
 ## Rate limiting
 
