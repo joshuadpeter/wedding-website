@@ -62,9 +62,26 @@ Guest RSVP accept (persists status/count/timestamp), decline (cascades to party
 members), the ceremony question's visibility rules, "reception only" being
 recorded, and both expired-token branches.
 
+### Also covered
+Vendor RSVP (submitted values reach the DB, `rsvp_responded` set) and admin
+guest **create → edit → delete** through the UI.
+
 ### Still to add
-Guest CRUD, CSV import round-trip, vendor RSVP → run-sheet, and the
-IDOR / party-size-cap security cases.
+CSV import round-trip, and vendor RSVP reflected in the printed run-sheet.
+
+## Why the security guards are NOT tested here
+
+The RSVP action's access-control checks (IDOR scoping, party-size cap) live in
+`tests/integration/rsvp-action.test.ts`, which calls the server action directly.
+
+They can't be tested through the browser: **React serialises server-action
+payloads from its own controlled state, not the DOM.** Editing a hidden input
+in devtools changes what you see but never reaches the server — verified — so a
+browser-based "attack" passes vacuously whether or not the guard exists. A real
+attacker would craft the request, which is what the integration test does.
+
+Those tests are mutation-checked: removing the `.eq('guest_id', guest.id)`
+scoping makes the IDOR test fail, and restoring it makes it pass.
 
 ## Gotchas worth knowing
 

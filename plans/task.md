@@ -303,14 +303,14 @@
 - [x] Anon `GET /api/vendor-runsheet` + `/api/invite/test` → 401 (gated on `TEST_BASE_URL`)
 - [x] Anon REST read of `vendors` → 0 rows / permission denied
 - [x] Security headers present (CSP, X-Frame-Options, HSTS, nosniff, Referrer-Policy)
-- [ ] RSVP with foreign `member.id` → rejected (IDOR) — _needs a seeded token; add with E2E_
-- [ ] RSVP exceeding `party_size` → capped — _needs a seeded token; add with E2E_
+- [x] RSVP with foreign `member.id` → rejected (IDOR) — `tests/integration/rsvp-action.test.ts`, **mutation-checked** (removing the `guest_id` scoping makes it fail)
+- [x] RSVP exceeding `party_size` → capped at `party_size`, and member rows bounded by the free allowance across repeat submissions
 
 ### Tier 2c — Feature E2E (Playwright) ✅ (31 tests)
 - [x] Guest RSVP accept/decline → confirmation + persisted status, count and timestamp; decline cascades to party members
 - [x] Expired token: **both** branches asserted — a never-responded guest now gets a decline option (was stuck at pending); an already-responded guest can switch to declined but not re-accept
-- [ ] Vendor RSVP submit → admin + run-sheet reflect
-- [ ] Admin: login, guest CRUD, CSV import/export round-trip, settings persist
+- [x] Vendor RSVP submit → values persisted (`staff_attending`, `meals_needed`, `arrival_time`, `rsvp_responded`) _(run-sheet render still to assert)_
+- [x] Admin: login + guest **create → edit → delete** through the UI _(CSV round-trip and settings persistence still to add)_
 - [ ] Invite image routes return valid images
 
 ### Tier 2d — Post-deploy smoke 🔲
