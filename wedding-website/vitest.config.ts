@@ -13,6 +13,9 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts'],
+    // tests/e2e belongs to Playwright — its specs import @playwright/test and
+    // would fail under Vitest. Keep the two runners from colliding.
+    exclude: ['tests/e2e/**', 'node_modules/**'],
     globals: false,
   },
 });

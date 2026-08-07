@@ -11,6 +11,11 @@ jobs:
     defaults:
       run:
         working-directory: wedding-website
+    env:
+      # Surfaced here because the `secrets` context is NOT available in step
+      # `if:` conditions — `env` is. Empty until a test database is configured,
+      # which is what keeps the E2E steps below skipped.
+      TEST_SUPABASE_URL: ${{ secrets.TEST_SUPABASE_URL }}
     steps:
       - uses: actions/checkout@v4
 
@@ -38,3 +43,28 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-anon-key
           SUPABASE_SERVICE_ROLE_KEY: ci-service-key
+
+      # ── E2E (Tier 2c) ──────────────────────────────────────────────
+      # The app needs a real database to render, so these only run once a
+      # NON-PRODUCTION Supabase is configured as repo secrets. Until then the
+      # steps are skipped and CI stays green.
+      # Set: TEST_SUPABASE_URL, TEST_SUPABASE_ANON_KEY, TEST_SUPABASE_SERVICE_ROLE_KEY
+      - name: Install Playwright browser
+        if: env.TEST_SUPABASE_URL != ''
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E
+        if: env.TEST_SUPABASE_URL != ''
+        run: npm run test:e2e
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.TEST_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.TEST_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.TEST_SUPABASE_SERVICE_ROLE_KEY }}
+
+      - name: Upload E2E report on failure
+        if: failure() && env.TEST_SUPABASE_URL != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: wedding-website/playwright-report/
+          retention-days: 7
