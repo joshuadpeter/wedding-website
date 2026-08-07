@@ -244,7 +244,7 @@ export default function RSVPClient({
               <button type="button" onClick={() => setIsEditing(true)} className={styles.homeLink}>
                 Edit Response
               </button>
-              <Link href={`/?t=${token}`} className={styles.button}>
+              <Link href="/" className={styles.button}>
                 View Website
               </Link>
             </div>
@@ -317,7 +317,7 @@ export default function RSVPClient({
             >
               Update RSVP
             </button>
-            <Link href={`/?t=${token}`} className={styles.button}>
+            <Link href="/" className={styles.button}>
               View Website
             </Link>
           </div>
