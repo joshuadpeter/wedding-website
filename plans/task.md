@@ -220,7 +220,7 @@
 - [x] Add public `app/error.tsx` boundary
 - [x] Unify server-action error contract (`deleteGuest`/`deleteVendor` now return `{ error }` like the others) — _done_
 - [x] Fix `database.types.ts` drift vs. `schema.sql` — _done (see Tech-Debt Follow-ups)_
-- [ ] _Deferred:_ split large manager components (`GuestManager`/`SettingsForm`/`VendorManager`); nonce-based CSP
+- [ ] _Deferred:_ split large manager components (`GuestManager` ~1584, `SettingsForm` ~1238, `VendorManager` ~888 LOC); nonce-based CSP
 
 ### De-brand for Resale + Docs ✅
 - [x] `generateMetadata()` builds SEO/OG from settings (`lib/wedding-meta.ts`); same for invite-not-found + vendor run-sheet PDF
@@ -270,17 +270,17 @@
 - [x] Guest sees **their own table(s)** on the RSVP confirmation + already-responded screens (single "Your Table" when the party shares one, else a per-person list); only attending people shown
 - [x] Admin **visibility toggle** on the seating board (`seating_visible` setting) — seats stay hidden from guests until the chart is finalised; optimistic, persisted, revalidates the RSVP pages
 
-## Phase T: Automated Testing Suite 🔄 (in progress)
+## Phase T: Automated Testing Suite ✅ (unit + bootstrap + security + E2E; CI wiring pending)
 
 > Cross-cutting. Two tiers: **Bootstrap** (fresh-deploy correctness — wraps `seed.sql`/`verify.sql`) and **Live/Feature** (running-site behavior). Full spec in `implementation_plan.md` → "Phase T"; how-to in `wedding-website/tests/README.md`.
 
 ### Tooling & CI
 - [x] Add **Vitest** (unit/integration) + config with `@` alias + `pg` for DB tests
-- [ ] Add **Playwright** (E2E) — pending
+- [x] Add **Playwright** (E2E) — `playwright.config.ts`, `tests/e2e/`, scripts `test:e2e` / `test:e2e:ui` / `test:e2e:local`; vitest excludes `tests/e2e`
 - [x] `package.json` scripts: `test`, `test:watch`, `test:unit`, `test:bootstrap`, `test:security`
 - [x] Node harness runs `verify.sql` (via `pg`) and `seed.sql` and asserts results
 - [x] GitHub Actions: lint + `npm test` + build on push/PR (`.github/workflows/test.yml`)
-- [ ] Provision a dedicated **test** Supabase project (never the live DB) for write/DB tests
+- [x] Disposable test database — **local Supabase stack via Docker** (`npm run db:start`), applying `schema.sql` → `storage-setup.sql` → `seed.sql`; `verify.sql` passes 19/19. Chosen over a 2nd cloud project (no idle-pausing, CI can build it from scratch)
 - [x] _Refactor for testability:_ extracted `zonedWallClockToUtc` → `lib/timezones.ts` and `buildGuestNameString` → `lib/guest-name.ts` (pure, re-exported)
 
 ### Tier 1 — Bootstrap / Setup
@@ -288,7 +288,7 @@
 - [x] Seed integrity: `tests/bootstrap/seed-json` asserts every `seed.sql` JSON blob parses + ON CONFLICT present (DB-free)
 - [ ] Idempotency: run index block + `seed.sql` twice; assert no errors / no duplicates
 - [ ] Env presence: 4 required vars set; service-role key not `NEXT_PUBLIC_*`
-- [ ] Storage: `wedding-photos` bucket exists + public _(covered by verify.sql check #13)_
+- [x] Storage: `wedding-photos` bucket exists + public _(verify.sql check #13, green on the local stack)_
 
 ### Tier 2a — Unit (pure logic) ✅ (46 tests green)
 - [x] `zonedWallClockToUtc` (incl. a DST case)
@@ -306,17 +306,18 @@
 - [ ] RSVP with foreign `member.id` → rejected (IDOR) — _needs a seeded token; add with E2E_
 - [ ] RSVP exceeding `party_size` → capped — _needs a seeded token; add with E2E_
 
-### Tier 2c — Feature E2E (Playwright) 🔲
-- [ ] Guest RSVP accept + party members → confirmation + admin reflects
-- [ ] Expired token can decline but not accept
+### Tier 2c — Feature E2E (Playwright) ✅ (31 tests)
+- [x] Guest RSVP accept/decline → confirmation + persisted status, count and timestamp; decline cascades to party members
+- [x] Expired token: **both** branches asserted — a never-responded guest now gets a decline option (was stuck at pending); an already-responded guest can switch to declined but not re-accept
 - [ ] Vendor RSVP submit → admin + run-sheet reflect
 - [ ] Admin: login, guest CRUD, CSV import/export round-trip, settings persist
 - [ ] Invite image routes return valid images
 
 ### Tier 2d — Post-deploy smoke 🔲
-- [ ] `/`, `/login`, sample `/rsvp/<token>` return 200 + render
-- [ ] Security headers present on live origin
+- [x] `/`, `/login`, `/seating`, unknown RSVP/vendor tokens all render as expected (read-only E2E, safe against any environment)
+- [x] Security headers asserted through a real browser (CSP, X-Frame-Options, nosniff, Referrer/Permissions policy) + every `/admin/*` route and `/seating-chart` redirect anonymous visitors
 - [ ] (Optional) Lighthouse CI budget → ties into Phase 10
+- [ ] Run E2E in CI — steps are wired but skip until a non-production Supabase is set as repo secrets (or `supabase start` is added to the workflow)
 
 > 💡 **Learning note — the `BASE_URL` trap:** the app-URL env var is `TEST_BASE_URL`, not `BASE_URL`. Vite reserves `BASE_URL` (`import.meta.env.BASE_URL`) and statically rewrites `process.env.BASE_URL` to `"/"`, so a var named `BASE_URL` silently never reaches a Vitest test. Also: env-gate at **runtime** (`ctx.skip()`), not `describe.skipIf` — skipIf is evaluated at collection time, before per-run env is applied.
 
@@ -362,16 +363,24 @@
 ### Tech-Debt Follow-ups (from Phase 7.5 review — deferred, not blocking)
 - [x] Fix `lib/database.types.ts` drift vs. `schema.sql` — removed phantom `guests.rsvp_deadline`, corrected `access_logs` (`guest_id` → `invite_token`, `ip_address` non-null), added `admin_users.role`. Reconciled by hand (no CLI creds available); added a header note on regenerating with `supabase gen types` when linked
 - [x] Unify server-action error contract — `deleteGuest`/`deleteVendor` now return `{ error }`/`{ success }` like the others; callers check `res?.error`
-- [ ] Split the large manager components (`GuestManager` ~1366 LOC, `SettingsForm` ~1090, `VendorManager` ~869)
+- [ ] Split the large manager components (`GuestManager` ~1584 LOC, `SettingsForm` ~1238, `VendorManager` ~888) — **next up**; the E2E suite now provides the safety net
 - [ ] Move to a nonce-based CSP `script-src` (currently allows `'unsafe-inline'` for Next hydration)
 - [x] Expose **accent colour + favicon** as settings (admin → Settings → Branding); accent injected on `<html>` with derived dark/light shades, favicon via `generateMetadata`. Values validated in `lib/theme.ts`. _Fonts still hard-coded via `next/font` — a larger follow-up._
-- [ ] Reconsider the render-blocking Google Fonts `@import` in 3 CSS modules (loads the font-picker fonts; needs care to avoid visual regressions)
+- [x] Removed the render-blocking Google Fonts `@import` from 3 CSS modules — `lib/google-fonts.ts` now emits a `<link>` for only the families a page needs. Vendor RSVP page went from **12 families to 2**; the full picker set loads only on admin settings
 
 ### Content / UX tweaks (post-Phase 8)
 - [x] Hero label is now an optional `hero_label` setting (blank hides it); hero "&" recoloured gold → silver to match the date
 - [x] Invite `{guest_name}` format → "main & second +N" (e.g. `Alex & Jordan +2`), replacing the "3 names then & N others" style (`lib/guest-name.ts`, unit-tested)
 - [x] Branding settings (accent colour + favicon) — see Tech-Debt Follow-ups above
 - [x] Gallery carousel + 20-photo cap — _promoted to Phase 9 above_
+
+### Guest Session & Hardening (post-Phase 9) ✅
+> Closing a real leak found in review: the invite token used to live in the URL.
+- [x] **Token moved out of the URL into an httpOnly cookie** (`proxy.ts` + `lib/guest-session.ts`). A guest's address bar is now just `/`, so copying "the website link" to someone no longer hands over event details. Recognition also survives losing the link. _Does not stop deliberate sharing — the token IS the credential._
+- [x] **RSVP-first nudge** — a guest who hasn't replied is routed to their form before browsing day-of details
+- [x] **Declined guests no longer see event/schedule/venue** — split `isInvitedGuest` into `showEventDetails` (recognised **and** not declined); gifting still honours the existing `showOnDecline` setting, so one toggle governs both the RSVP page and the site
+- [x] 🚨 **`proxy.ts` was gitignored and had never been committed.** In Next 16 `proxy.ts` IS the middleware file, so Phase 7.5 **rate limiting and Supabase session refresh were never deployed** — they only ever ran locally. Un-ignored, committed, verified (`ƒ Proxy (Middleware)` in the build)
+- [x] **Rate limits retuned + admins exempted.** Limits are per-IP per-route-prefix (not per token), so bulk invite export — 2 image fetches per guest from one IP — was being cut off at 20/min. Signed-in admins now bypass the limiter; anonymous limits raised to **200/min** on `/rsvp/` (guests share venue-wifi/CGNAT IPs) and **40/min** on invite images
 
 ### Future Considerations
 - [ ] **Travel & Accommodations** — Section with hotel and travel info

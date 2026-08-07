@@ -42,7 +42,7 @@ export async function updateSession(request: NextRequest) {
     // no user, potentially respond by redirecting the user to the login page
     const url = request.nextUrl.clone();
     url.pathname = '/login';
-    return NextResponse.redirect(url);
+    return { response: NextResponse.redirect(url), user };
   }
 
   // If a user is logged in and trying to access /login, redirect to /admin
@@ -52,8 +52,10 @@ export async function updateSession(request: NextRequest) {
   ) {
     const url = request.nextUrl.clone();
     url.pathname = '/admin';
-    return NextResponse.redirect(url);
+    return { response: NextResponse.redirect(url), user };
   }
 
-  return supabaseResponse;
+  // `user` is returned alongside the response so the caller can tell an
+  // authenticated admin from anonymous traffic (used to skip rate limiting).
+  return { response: supabaseResponse, user };
 }
