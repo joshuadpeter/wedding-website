@@ -1,6 +1,9 @@
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
 import { createClient } from '@/utils/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import LandingClient from './LandingClient';
+import { GUEST_TOKEN_COOKIE } from '@/lib/guest-session';
 import type { Database } from '@/lib/database.types';
 
 // force-dynamic ensures every request is server-rendered fresh.
@@ -26,22 +29,33 @@ export default async function Home(props: { searchParams: Promise<{ t?: string }
     return acc;
   }, {} as WeddingInfoMap);
 
-  // If a guest token is provided via ?t=, look up their invite status
+  // Guests are recognised by an httpOnly cookie, set by proxy.ts from either
+  // `?t=<token>` or a visit to /rsvp/<token>. `searchParams.t` is only a
+  // fallback — the middleware normally strips it before we get here.
+  const cookieToken = (await cookies()).get(GUEST_TOKEN_COOKIE)?.value;
+  const token = cookieToken || searchParams.t;
+
   let ceremonyInvited = true;
   let isInvitedGuest = false;
   let hasDeclined = false;
 
-  if (searchParams.t) {
+  if (token) {
     // Use supabaseAdmin (service role) — the anon client is RLS-restricted
     // and won't read guests table without an authenticated admin session.
     const { data: guest } = await supabaseAdmin
       .from('guests')
       .select('ceremony_invited, rsvp_status')
-      .eq('invite_token', searchParams.t)
+      .eq('invite_token', token)
       .eq('is_active', true)
       .single();
 
     if (guest) {
+      // Nudge: someone who hasn't replied yet is sent to their RSVP form
+      // before they can browse the day-of details. Safe from looping — the
+      // form itself offers no link back to the website.
+      if (guest.rsvp_status === 'pending') {
+        redirect(`/rsvp/${token}`);
+      }
       isInvitedGuest = true;
       ceremonyInvited = guest.ceremony_invited;
       hasDeclined = guest.rsvp_status === 'declined';
