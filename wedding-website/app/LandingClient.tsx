@@ -71,13 +71,14 @@ function getTimeRemaining(targetDate: Date) {
 export default function LandingClient({
   infoData,
   ceremonyInvited,
-  isInvitedGuest,
+  showEventDetails,
   giftingInfo,
   galleryPhotos,
 }: {
   infoData: WeddingInfoMap;
   ceremonyInvited: boolean;
-  isInvitedGuest: boolean;
+  /** Day-of logistics: a recognised guest who hasn't declined. */
+  showEventDetails: boolean;
   giftingInfo: { heading: string; message: string; paymentLink: string } | null;
   galleryPhotos: LightboxPhoto[];
 }) {
@@ -375,7 +376,7 @@ export default function LandingClient({
       )}
 
       {/* ━━ INVITED-ONLY SECTIONS (Event Details, Schedule, Venue) ━━ */}
-      {isInvitedGuest && (
+      {showEventDetails && (
         <>
       {/* ━━ EVENT DETAILS SECTION ━━━━━━━━━━━━━━━━━━━━━━━━ */}
       <section id="event-details" className={`${styles.section} ${styles.detailsSection} ${detailsVisible ? styles.visible : ""}`} ref={detailsRef}>
@@ -581,7 +582,7 @@ export default function LandingClient({
         {galleryPhotos.length > 0 && (
           <a href="#gallery" className={styles.navLink} aria-label="Go to gallery">Gallery</a>
         )}
-        {isInvitedGuest && (
+        {showEventDetails && (
           <>
             <a href="#event-details" className={styles.navLink} aria-label="Go to event details">Details</a>
             <a href="#schedule" className={styles.navLink} aria-label="Go to schedule">Schedule</a>
