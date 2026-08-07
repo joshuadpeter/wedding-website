@@ -27,16 +27,44 @@ production** — no spec creates, edits, or deletes data.
 | `public-pages.spec.ts` | Homepage renders (couple, countdown); event details are invite-only; login form; unknown RSVP/vendor tokens; public seat finder + `noindex` |
 | `auth-and-security.spec.ts` | All `/admin/*` routes and `/seating-chart` redirect anonymous visitors to `/login`; admin APIs return 401; security headers (CSP, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy); the vendor page doesn't bulk-load fonts |
 
-## Not yet covered: flows that write
+## Flows that write — `tests/e2e/flows/`
 
-These need a **database that isn't production** — RSVP accept/decline, guest
-CRUD, CSV import round-trip, vendor RSVP, and the IDOR / party-size-cap
-security cases.
+These run **only** against the disposable local Supabase stack:
 
-Preferred setup is a local Supabase stack (`supabase start`, needs Docker), so
-CI can create it from scratch and nothing touches real guest data. When that
-exists, these specs go in `tests/e2e/flows/` gated on an env var and skipping
-cleanly when unset — the same pattern `tests/security` uses.
+```bash
+npm run db:start        # starts local Postgres/Auth/Storage (needs Docker)
+npm run test:e2e:local  # sets E2E_LOCAL_DB=1 and runs everything
+npm run db:reset        # re-apply schema + seed from scratch
+npm run db:stop
+```
+
+### Why this can't touch production
+
+Next auto-loads `.env.local`, which holds the **production** credentials. So
+`test:e2e:local` passes the local stack's credentials through Playwright's
+`webServer.env`, and real environment variables beat `.env` files in Next.
+On top of that:
+
+- `testIgnore` keeps `flows/**` out of a plain `npm run test:e2e`, so the
+  write specs simply don't exist unless you opt in (15 tests vs 21).
+- `reuseExistingServer` is disabled in local-DB mode — an already-running dev
+  server is almost certainly pointed at production.
+- Each spec seeds the guest it needs and deletes it afterwards, so runs are
+  order-independent and leave no residue.
+
+The local stack applies `schema.sql` → `storage-setup.sql` → `seed.sql` (see
+`supabase/config.toml`), keeping `schema.sql` the single source of truth rather
+than duplicating DDL into `supabase/migrations/`. `verify.sql` passes 19/19
+against it.
+
+### Covered so far
+Guest RSVP accept (persists status/count/timestamp), decline (cascades to party
+members), the ceremony question's visibility rules, "reception only" being
+recorded, and both expired-token branches.
+
+### Still to add
+Guest CRUD, CSV import round-trip, vendor RSVP → run-sheet, and the
+IDOR / party-size-cap security cases.
 
 ## Gotchas worth knowing
 
@@ -47,5 +75,15 @@ cleanly when unset — the same pattern `tests/security` uses.
   SEO. `/vendor-rsvp` isn't streamed, so it still 404s.
 - Streaming emits `<meta name="robots">` into **both** `<head>` and `<body>`,
   so locators for it need `.first()` to satisfy Playwright's strict mode.
+- **An expired deadline behaves differently depending on prior response.** A
+  guest who never responded gets a "Deadline Passed" screen with **no form at
+  all** — they can't accept *or* decline. A guest who already responded can
+  still open the form and switch to declined (accepting is disabled). Both
+  branches are asserted.
+- The radio `<input>`s are `display: none` — the `<label>` is the clickable
+  control — and their text is admin-configurable, so specs target the stable
+  ids (`label[for="attending-yes"]`).
+- After submitting, wait for the confirmation heading before reading the
+  database, or the assertion can outrun the server action.
 - The dev server compiles routes on first hit — the first spec against a cold
   server is slow, which is why the webServer timeout is generous.
