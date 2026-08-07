@@ -46,3 +46,9 @@ wedding-website/skills-lock.json
 wedding-website/CLAUDE.md
 wedding-website/AGENTS.md
 wedding-website/proxy.ts
+
+# Playwright
+wedding-website/test-results/
+wedding-website/playwright-report/
+wedding-website/blob-report/
+wedding-website/.playwright/

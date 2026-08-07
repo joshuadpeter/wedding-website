@@ -11,7 +11,9 @@
     "test:watch": "vitest",
     "test:unit": "vitest run tests/unit",
     "test:bootstrap": "vitest run tests/bootstrap",
-    "test:security": "vitest run tests/security"
+    "test:security": "vitest run tests/security",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui"
   },
   "dependencies": {
     "@pdf-lib/fontkit": "^1.1.1",
@@ -27,6 +29,7 @@
     "server-only": "^0.0.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.62.1",
     "@types/node": "^26.0.1",
     "@types/papaparse": "^5.5.2",
     "@types/pg": "^8.20.0",
