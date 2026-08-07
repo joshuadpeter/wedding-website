@@ -209,3 +209,37 @@ export function toImportPayload(validation: ImportValidation) {
       members: row.members,
     }));
 }
+
+/**
+ * The blank CSV the admin downloads to fill in.
+ *
+ * Lives beside the parser deliberately: the headers here and the ones read by
+ * `parseGuestRow` have to agree, and a test round-trips this output back
+ * through `validateGuestImport` so they can't drift apart.
+ */
+export function buildImportTemplateCsv(): string {
+  const memberHeaders: string[] = [];
+  for (let i = 1; i <= MEMBER_SLOTS; i++) {
+    memberHeaders.push(`member_${i}_first_name`, `member_${i}_last_name`);
+  }
+
+  const headers = [
+    'first_name', 'last_name', 'email',
+    'party_size', 'ceremony_invited', 'printed_invite', 'tag', 'rsvp_deadline', 'table',
+    ...memberHeaders,
+  ];
+
+  const blanks = (n: number) => Array(n).fill('');
+  const examples = [
+    // A party of three with two named members.
+    ['Jane', 'Smith', 'jane@example.com', '3', 'yes', 'no', 'Family', '2026-09-01', 'Table 1',
+      'John', 'Smith', 'Mary', 'Smith', ...blanks((MEMBER_SLOTS - 2) * 2)],
+    // A solo guest.
+    ['Alex', 'Johnson', 'alex@example.com', '1', 'no', 'yes', 'Friend', '', '',
+      ...blanks(MEMBER_SLOTS * 2)],
+  ];
+
+  return [headers, ...examples]
+    .map(row => row.map(v => `"${v}"`).join(','))
+    .join('\n');
+}
