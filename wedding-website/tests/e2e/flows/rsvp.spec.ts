@@ -153,18 +153,32 @@ test('choosing "reception only" is recorded', async ({ page }) => {
 
 const YESTERDAY = () => new Date(Date.now() - 86_400_000).toISOString();
 
-test('an expired token with no prior response shows "Deadline Passed" and no form', async ({ page }) => {
+test('an expired token shows "Deadline Passed" — accepting is closed, declining is not', async ({ page }) => {
   const { token, id } = await seedGuest({ expiresAt: YESTERDAY() });
   try {
     await page.goto(`/rsvp/${token}`);
     await expect(page.getByRole('heading', { name: /deadline passed/i })).toBeVisible();
-    // The form isn't rendered at all — so a guest who never responded can
-    // neither accept NOR decline once the deadline has gone.
-    await expect(page.locator('#attending-yes')).toHaveCount(0);
-    await expect(page.locator('#attending-no')).toHaveCount(0);
 
-    const { data } = await db.from('guests').select('rsvp_status').eq('id', id).single();
-    expect(data?.rsvp_status).toBe('pending');
+    // No way to accept …
+    await expect(page.locator('#attending-yes')).toHaveCount(0);
+    // … but late regrets can still be sent, rather than being stuck at pending.
+    await page.getByRole('button', { name: /decline/i }).click();
+    await expect(page.getByRole('heading', { name: /miss you/i })).toBeVisible();
+
+    const { data } = await db.from('guests').select('rsvp_status, attending_count').eq('id', id).single();
+    expect(data?.rsvp_status).toBe('declined');
+    expect(data?.attending_count).toBe(0);
+  } finally {
+    await cleanup(id);
+  }
+});
+
+test('the expired screen links to the public site, without the invite token', async ({ page }) => {
+  const { token, id } = await seedGuest({ expiresAt: YESTERDAY() });
+  try {
+    await page.goto(`/rsvp/${token}`);
+    // A ?t= token would unlock the invite-only event/schedule/venue sections.
+    await expect(page.getByRole('link', { name: /view website/i })).toHaveAttribute('href', '/');
   } finally {
     await cleanup(id);
   }

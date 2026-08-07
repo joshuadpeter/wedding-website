@@ -190,7 +190,10 @@ export default function RSVPClient({
   const hasPartyMembers = guest.party_size > 1;
 
   // ── EXPIRED VIEW ──────────────────────────────────────────
-  if (rsvpExpired && guest.rsvp_status === 'pending') {
+  // `!state?.success` so that after declining here we fall through to the
+  // confirmation view rather than re-showing this screen (the guest prop still
+  // reads 'pending' until the server revalidates).
+  if (rsvpExpired && guest.rsvp_status === 'pending' && !state?.success) {
     return (
       <main className={styles.container} style={containerStyle}>
         <div className={styles.card}>
@@ -202,11 +205,22 @@ export default function RSVPClient({
             <div className={styles.expiredIcon}>⏰</div>
             <p>{expiryMessage}</p>
           </div>
-          <div className={styles.buttonRow}>
-            <Link href={`/?t=${token}`} className={styles.button}>
+
+          {/* Accepting is closed, but a guest who never replied can still send
+              regrets — the server allows declining after the deadline, and
+              otherwise they'd be stuck at "pending" with no way to tell us. */}
+          <form action={formAction} className={styles.buttonRow}>
+            <input type="hidden" name="token" value={token} />
+            <input type="hidden" name="rsvpStatus" value="declined" />
+            <button type="submit" className={styles.button} disabled={isPending}>
+              {isPending ? 'Sending…' : rc.declineLabel}
+            </button>
+            {/* No ?t= token: the deadline has passed, so this visitor shouldn't
+                get the invite-only event, schedule and venue details. */}
+            <Link href="/" className={styles.homeLink}>
               View Website
             </Link>
-          </div>
+          </form>
         </div>
       </main>
     );
