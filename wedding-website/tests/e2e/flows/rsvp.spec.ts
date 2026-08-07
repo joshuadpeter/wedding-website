@@ -114,6 +114,29 @@ test('a guest can decline, and no one is counted as attending', async ({ page })
   }
 });
 
+test('a guest who has declined no longer sees event details on the website', async ({ page }) => {
+  const { token, id } = await seedGuest();
+  try {
+    // While still attending, the tokened link unlocks the logistics.
+    await db.from('guests').update({ rsvp_status: 'attending', attending_count: 1 }).eq('id', id);
+    await page.goto(`/?t=${token}`);
+    await expect(page.locator('#event-details')).toHaveCount(1);
+    await expect(page.locator('#schedule')).toHaveCount(1);
+    await expect(page.locator('#venue')).toHaveCount(1);
+
+    // After declining, the same link still works but hides where/when to turn up.
+    await db.from('guests').update({ rsvp_status: 'declined', attending_count: 0 }).eq('id', id);
+    await page.goto(`/?t=${token}`);
+    await expect(page.locator('#event-details')).toHaveCount(0);
+    await expect(page.locator('#schedule')).toHaveCount(0);
+    await expect(page.locator('#venue')).toHaveCount(0);
+    // The public parts of the site remain available to them.
+    await expect(page.locator('#hero')).toHaveCount(1);
+  } finally {
+    await cleanup(id);
+  }
+});
+
 test('the ceremony question appears only for ceremony-invited guests', async ({ page }) => {
   const invited = await seedGuest({ ceremonyInvited: true });
   const receptionOnly = await seedGuest({ ceremonyInvited: false });
