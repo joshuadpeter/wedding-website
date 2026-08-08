@@ -12,6 +12,10 @@ export interface WeddingMeta {
   coupleNames: string;
   /** "October 10, 2026" — empty string if unset */
   weddingDate: string;
+  /** IANA time zone used for the wedding-day countdown. */
+  weddingTimezone: string;
+  /** Optional small heading displayed above the couple's names. */
+  heroLabel: string;
   /** True once the couple names have actually been configured. */
   configured: boolean;
 }
@@ -20,12 +24,14 @@ export async function getWeddingMeta(): Promise<WeddingMeta> {
   let partner1 = '';
   let partner2 = '';
   let weddingDate = '';
+  let weddingTimezone = 'America/Port_of_Spain';
+  let heroLabel = '';
 
   try {
     const { data } = await supabaseAdmin
       .from('wedding_info')
       .select('section, title, content')
-      .in('section', ['couple', 'wedding_date']);
+      .in('section', ['couple', 'wedding_date', 'wedding_timezone', 'hero_label']);
 
     for (const row of data || []) {
       if (row.section === 'couple') {
@@ -33,6 +39,10 @@ export async function getWeddingMeta(): Promise<WeddingMeta> {
         partner2 = row.content || '';
       } else if (row.section === 'wedding_date') {
         weddingDate = row.title || '';
+      } else if (row.section === 'wedding_timezone') {
+        weddingTimezone = row.content || weddingTimezone;
+      } else if (row.section === 'hero_label') {
+        heroLabel = row.content || '';
       }
     }
   } catch {
@@ -48,6 +58,8 @@ export async function getWeddingMeta(): Promise<WeddingMeta> {
     partner2: p2,
     coupleNames: `${p1} & ${p2}`,
     weddingDate,
+    weddingTimezone,
+    heroLabel,
     configured,
   };
 }
