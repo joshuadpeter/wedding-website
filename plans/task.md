@@ -355,10 +355,9 @@
       Referrer- and Permissions-Policy all present on the new host.
       The invite QR bakes in the domain it was generated from (see Scope
       decisions), so generate invites while browsing **www**.
-- [ ] Generate **one test invite** from the final domain, scan it with a real
-      phone, and confirm it opens that guest's RSVP page.
-- [ ] Generate **one test invite** from the final domain, scan it with a real
-      phone, and confirm it opens that guest's RSVP page.
+- [x] **Test invite scanned** (Aug 2026) — generated from the live `www` host
+      and scanned with a real phone; it opens that guest's RSVP page.
+      **Nothing further blocks printing.**
 
 - [x] **Site-wide `noindex, nofollow`** (Aug 2026) — added once the real domain
       went live. Previously only `/seating` and `/seating-chart` declared it, so
@@ -400,11 +399,13 @@
       keeping scroll-reveal for sections below the fold._
 
 ### Operational
-- [ ] **Supabase backup — owner-triggered.** The couple decides when to take it;
-      do not run backups or exports against production without being asked.
+- [ ] ⏳ **Supabase backup — owner-triggered, and now due.** The couple decides
+      when to take it; do not run backups or exports against production without
+      being asked.
       The point of no return is the first real RSVP: from then on the guest list
-      holds data that exists nowhere else. Worth one before invites go out, and
-      periodically as responses come in.
+      holds data that exists nowhere else. The last blocker cleared in Aug 2026,
+      so invites are going out and that point is imminent — take one now, and
+      again periodically as responses come in.
       _Free tier has no automatic PITR — a manual export from the dashboard, or
       `pg_dump` against the connection string, is the whole safety net._
 - [ ] Re-run `supabase/verify.sql` against production (expect 19/19)
