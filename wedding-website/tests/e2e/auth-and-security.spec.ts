@@ -42,6 +42,23 @@ test('security headers are present on the public site', async ({ request }) => {
   expect(csp).toContain('https://*.supabase.co');
 });
 
+test('the site is not indexable, and crawlers are let in to find that out', async ({ page, request }) => {
+  // The homepage title and description name both people and the wedding date,
+  // so an indexed site is findable by searching either name — exactly what an
+  // invite-only wedding site should not be.
+  await page.goto('/');
+  const robots = page.locator('meta[name="robots"]');
+  await expect(robots).toHaveAttribute('content', /noindex/);
+  await expect(robots).toHaveAttribute('content', /nofollow/);
+
+  // robots.txt must *not* disallow: a crawler that never fetches the page never
+  // reads the noindex above, and Google will still list a bare URL it found via
+  // an external link. Allowing the crawl is what keeps the site out of the index.
+  const txt = await (await request.get('/robots.txt')).text();
+  expect(txt).toContain('Allow: /');
+  expect(txt).not.toMatch(/^Disallow: \/\s*$/m);
+});
+
 test('the vendor RSVP page loads only the fonts it needs', async ({ page }) => {
   // Regression guard for the @import → <link> change: the page must not pull
   // in every pickable family. Uses an invalid token — the 404 still carries

@@ -38,6 +38,10 @@ export async function generateMetadata(): Promise<Metadata> {
     ...(siteUrl ? { metadataBase: new URL(siteUrl) } : {}),
     title,
     description,
+    // Invite-only: the couple's names and wedding date should not be findable
+    // by searching either of them. Inherited by every route, so /seating and
+    // /seating-chart keep their own declarations only for local clarity.
+    robots: { index: false, follow: false },
     ...(favicon ? { icons: { icon: favicon } } : {}),
     openGraph: {
       title: `${coupleNames} — Our Wedding`,
