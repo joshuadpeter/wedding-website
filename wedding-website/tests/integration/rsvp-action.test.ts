@@ -107,6 +107,54 @@ describe('submitRSVP access control', () => {
     }
   });
 
+  it('cannot rename a member the couple entered, even with a crafted payload', async (ctx) => {
+    if (!available) return ctx.skip();
+    // The UI only offers a name field for the guest's own entries, but the
+    // payload is client-controlled, so the rule has to hold server-side.
+    const { token, id, memberIds } = await seedGuest(2, ['Couple Named']);
+    try {
+      await submitRSVP(null, rsvpForm(token, [
+        { id: memberIds[0], firstName: 'Renamed By Guest', lastName: 'Hacked', isAttending: true },
+      ]));
+
+      const { data } = await db
+        .from('guest_members')
+        .select('first_name, last_name, is_attending')
+        .eq('id', memberIds[0])
+        .single();
+      // Attendance is theirs to set; the name is not.
+      expect(data?.first_name).toBe('Couple Named');
+      expect(data?.last_name).toBeNull();
+      expect(data?.is_attending).toBe(true);
+    } finally {
+      await cleanup(id);
+    }
+  });
+
+  it('lets a guest correct a name they entered themselves', async (ctx) => {
+    if (!available) return ctx.skip();
+    const { token, id } = await seedGuest(2);
+    try {
+      // First response names the blank slot; added_by_guest is set on insert.
+      await submitRSVP(null, rsvpForm(token, [
+        { firstName: 'Grce', lastName: 'Hoppr', isAttending: true },
+      ]));
+      const { data: created } = await db
+        .from('guest_members').select('id, added_by_guest').eq('guest_id', id).single();
+      expect(created?.added_by_guest).toBe(true);
+
+      // Coming back and fixing the typo is allowed.
+      await submitRSVP(null, rsvpForm(token, [
+        { id: created!.id, firstName: 'Grace', lastName: 'Hopper', isAttending: true },
+      ]));
+      const { data } = await db
+        .from('guest_members').select('first_name, last_name').eq('id', created!.id).single();
+      expect(data).toEqual({ first_name: 'Grace', last_name: 'Hopper' });
+    } finally {
+      await cleanup(id);
+    }
+  });
+
   it('caps attending_count at party_size however many members are claimed', async (ctx) => {
     if (!available) return ctx.skip();
     const { token, id } = await seedGuest(2);

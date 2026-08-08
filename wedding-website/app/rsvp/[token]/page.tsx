@@ -111,6 +111,8 @@ export default async function RSVPPage({ params }: Props) {
     id: m.id,
     first_name: m.first_name,
     last_name: m.last_name,
+    // Drives whether the form lets them correct this name.
+    added_by_guest: m.added_by_guest ?? false,
     is_attending: m.is_attending,
   }));
 

@@ -402,17 +402,123 @@
   transition: background 0.15s;
 }
 
-.memberItem:has(.memberCheckbox:checked) {
+.memberItem:has(.radioInput:checked + .memberChoiceLabel) {
   background: rgba(181, 163, 114, 0.08);
   border-color: var(--color-accent);
 }
 
-.memberCheckbox {
-  width: 1.1rem;
-  height: 1.1rem;
-  accent-color: var(--color-accent);
-  cursor: pointer;
+/* Per-member Yes/No — the third and tightest tier of choice control on this
+   page. Unlike .radioLabel and .radioLabelCompact it does NOT flex: the pair
+   sits at its natural width on the right, leaving the name the rest of the row.
+   Repeated down a list, anything larger would compete with the Accept/Decline
+   buttons that should stay the visual anchor. */
+.memberChoice {
+  display: flex;
+  gap: var(--space-xs);
   flex-shrink: 0;
+}
+
+.memberChoiceLabel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3.25rem;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--color-accent) 35%, var(--color-border, #ccc));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-accent) 6%, transparent);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  cursor: pointer;
+  /* Colour only — no shadow, no lift. That flourish is charming once on the
+     primary buttons and distracting four times down a list. */
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.memberChoiceLabel:hover {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+}
+
+/* The checked state is the one thing that stays loud — it carries the answer,
+   and is what makes a row readable at a glance. */
+.radioInput:checked + .memberChoiceLabel {
+  background: var(--color-accent, var(--color-primary));
+  border-color: var(--color-accent, var(--color-primary));
+  color: white;
+}
+
+/* Unanswered after a submit attempt. */
+.memberItemNeedsAnswer {
+  border-color: var(--color-error, #c0392b);
+  background: color-mix(in srgb, #c0392b 5%, transparent);
+}
+
+.partyCount {
+  margin: 0 0 var(--space-sm);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-text-soft);
+}
+
+.partyCount strong {
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* "Is it just you?" — raised only when every member was answered No. */
+.soloConfirm {
+  margin-block-start: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+}
+
+.soloConfirmText {
+  margin: 0 0 var(--space-sm);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-text);
+}
+
+.soloConfirmActions {
+  display: flex;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
+
+.soloConfirmYes,
+.soloConfirmNo {
+  padding: 0.4rem 0.9rem;
+  border-radius: var(--radius-md);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid var(--color-accent);
+}
+
+.soloConfirmYes {
+  background: var(--color-accent);
+  color: white;
+}
+
+.soloConfirmNo {
+  background: transparent;
+  color: var(--color-text);
+}
+
+/* Headcount echoed on the confirmation screen. */
+.successHeadcount {
+  margin-block-start: var(--space-sm);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-text-soft);
+}
+
+.successHeadcount strong {
+  color: var(--color-text);
 }
 
 .memberLabel {
@@ -432,8 +538,9 @@
 
 .memberBlankFields {
   display: flex;
-  flex: 1;
   gap: var(--space-sm);
+  margin-block-start: var(--space-xs);
+  padding-inline-start: var(--space-md);
 }
 
 .memberNameInput {
@@ -647,9 +754,18 @@
     padding: var(--space-sm);
   }
 
-  .memberCheckbox {
-    width: 1.25rem;
-    height: 1.25rem;
+  /* The one place these grow. Compact is right on desktop, but nearly every
+     guest fills this in on a phone, where a 30px target is a mis-tap waiting
+     to happen. */
+  .memberChoiceLabel {
+    min-height: 2.75rem;
+    min-width: 4rem;
+    font-size: var(--text-sm);
+  }
+
+  .memberBlankFields {
+    flex-direction: column;
+    padding-inline-start: 0;
   }
 
   .input, .textarea, .select {

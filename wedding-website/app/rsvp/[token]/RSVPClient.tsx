@@ -1,9 +1,10 @@
 'use client';
 
-import { useActionState, useState, useEffect } from 'react';
+import { useActionState, useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { submitRSVP } from './actions';
 import styles from './rsvp.module.css';
+import { summariseParty, type PartyAnswer } from '@/lib/rsvp-party';
 import type { Database } from '@/lib/database.types';
 import { safeHttpsUrl } from '@/lib/safe-url';
 import { RSVP_CONTENT_DEFAULTS } from '@/lib/settings-defaults';
@@ -17,15 +18,22 @@ type GuestRow = Pick<
 >;
 type MemberRow = Pick<
   Database['public']['Tables']['guest_members']['Row'],
-  'id' | 'first_name' | 'last_name' | 'is_attending'
+  'id' | 'first_name' | 'last_name' | 'is_attending' | 'added_by_guest'
 >;
 
 interface MemberState {
   id?: string;          // Undefined for blank (new) slots
   firstName: string;
   lastName: string;
-  isAttending: boolean;
-  isNew: boolean;       // True = blank slot that guest is filling in
+  /** null = the guest hasn't answered for this person yet. */
+  isAttending: PartyAnswer;
+  isNew: boolean;       // True = blank slot with no row yet
+  /**
+   * Whether the guest may edit this name. True for their own blank slots and
+   * for people they named on an earlier visit — never for someone the couple
+   * entered. The server re-checks this against the database.
+   */
+  isEditable: boolean;
 }
 
 interface RSVPContentConfig {
@@ -138,21 +146,34 @@ export default function RSVPClient({
       id: m.id,
       firstName: m.first_name,
       lastName: m.last_name || '',
-      // Default to previous response if exists, otherwise unchecked (false)
-      // so the guest must actively confirm each person
-      isAttending: m.is_attending ?? false,
+      // A previous answer pre-fills when editing; otherwise null, meaning the
+      // guest hasn't said. is_attending is BOOLEAN DEFAULT NULL, so this maps
+      // straight onto the column.
+      isAttending: m.is_attending ?? null,
       isNew: false,
+      // They typed this person in themselves, so they can still fix a typo.
+      isEditable: m.added_by_guest ?? false,
     }));
-    // Fill remaining blank slots — unchecked by default
+    // Remaining blank slots start unanswered too.
     const blankCount = (guest.party_size - 1) - members.length;
     for (let i = 0; i < blankCount; i++) {
-      result.push({ firstName: '', lastName: '', isAttending: false, isNew: true });
+      result.push({ firstName: '', lastName: '', isAttending: null, isNew: true, isEditable: true });
     }
     return result;
   };
 
   const [memberStates, setMemberStates] = useState<MemberState[]>(initMembers);
   const [memberErrors, setMemberErrors] = useState<Record<number, string>>({});
+  /** Rows the guest hasn't answered for, once they've tried to submit. */
+  const [unansweredShown, setUnansweredShown] = useState<number[]>([]);
+  /** The "is it just you?" panel, raised when every answer is No. */
+  const [askSoloConfirm, setAskSoloConfirm] = useState(false);
+
+  // A ref, not state: the submit handler runs synchronously off the click, so
+  // it has to see the confirmation immediately rather than a render later.
+  const soloConfirmedRef = useRef(false);
+  const submitBtnRef = useRef<HTMLButtonElement>(null);
+  const memberSectionRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (state?.success) {
@@ -160,12 +181,14 @@ export default function RSVPClient({
     }
   }, [state]);
 
-  const updateMember = (idx: number, field: keyof MemberState, value: string | boolean) => {
+  const updateMember = (idx: number, field: keyof MemberState, value: string | PartyAnswer) => {
     setMemberStates(prev => {
       const updated = [...prev];
       updated[idx] = { ...updated[idx], [field]: value };
       return updated;
     });
+    // Drop this row's "please answer" highlight as soon as they answer.
+    setUnansweredShown(prev => (prev.includes(idx) ? prev.filter(i => i !== idx) : prev));
     // Clear error for this member when they type or toggle
     setMemberErrors(prev => {
       if (prev[idx]) {
@@ -188,6 +211,7 @@ export default function RSVPClient({
   );
 
   const hasPartyMembers = guest.party_size > 1;
+  const party = summariseParty(memberStates, guest.party_size);
 
   // ── EXPIRED VIEW ──────────────────────────────────────────
   // `!state?.success` so that after declining here we fall through to the
@@ -240,6 +264,13 @@ export default function RSVPClient({
                 : rc.thankYouTitle.replace('{name}', guestFirstName)}
             </h2>
             <p>{declined ? rc.declineBody : rc.thankYouBody}</p>
+            {/* States the headcount back — the last chance to notice a wrong
+                answer without having to come back and re-read the form. */}
+            {!declined && hasPartyMembers && (
+              <p className={styles.successHeadcount}>
+                You&apos;ve told us <strong>{party.attendingTotal}</strong> of {guest.party_size} are attending.
+              </p>
+            )}
             <div className={styles.buttonRow}>
               <button type="button" onClick={() => setIsEditing(true)} className={styles.homeLink}>
                 Edit Response
@@ -438,55 +469,128 @@ export default function RSVPClient({
             </div>
           )}
 
-          {/* Party Members Checklist — only shown when attending */}
+          {/* Party members — every person answered explicitly, no default */}
           {attending && hasPartyMembers && (
-            <div className={styles.section}>
+            <div className={styles.section} ref={memberSectionRef}>
               <h3 className={styles.sectionTitle}>{rc.partyTitle}</h3>
               <p className={styles.sectionHint}>{rc.partyHint}</p>
+
+              {/* Running total, so what will be recorded is never a surprise. */}
+              <p className={styles.partyCount} aria-live="polite">
+                <strong>{party.attendingTotal}</strong> of {guest.party_size} attending
+              </p>
+
               <div className={styles.memberList}>
-                {memberStates.map((member, idx) => (
+                {memberStates.map((member, idx) => {
+                  const needsAnswer = unansweredShown.includes(idx);
+                  // Numbered as on the printed invite, which labels unnamed
+                  // slots "Guest 1..N" among the *additional* guests.
+                  const named = `${member.firstName} ${member.lastName}`.trim();
+                  const label = named || `Guest ${idx + 1}`;
+                  // Their own entries stay editable so a typo can be corrected
+                  // on a later visit; couple-named people never are.
+                  const showNameFields = member.isEditable && member.isAttending === true;
+                  return (
                   <div key={idx} className={styles.memberItemWrapper}>
-                    <div className={styles.memberItem}>
-                      <input
-                        type="checkbox"
-                        id={`member-${idx}`}
-                        checked={member.isAttending}
-                        onChange={e => updateMember(idx, 'isAttending', e.target.checked)}
-                        className={styles.memberCheckbox}
-                      />
-                      {member.isNew ? (
-                        // Blank slot — guest fills in name
-                        <div className={styles.memberBlankFields}>
-                          <input
-                            type="text"
-                            placeholder="First name"
-                            value={member.firstName}
-                            onChange={e => updateMember(idx, 'firstName', e.target.value)}
-                            className={`${styles.memberNameInput} ${memberErrors[idx] ? styles.memberNameInputError : ''}`}
-                            disabled={!member.isAttending}
-                          />
-                          <input
-                            type="text"
-                            placeholder="Last name"
-                            value={member.lastName}
-                            onChange={e => updateMember(idx, 'lastName', e.target.value)}
-                            className={styles.memberNameInput}
-                            disabled={!member.isAttending}
-                          />
-                        </div>
-                      ) : (
-                        // Pre-filled name — read-only label
-                        <label htmlFor={`member-${idx}`} className={`${styles.memberLabel} ${!member.isAttending ? styles.memberLabelUnchecked : ''}`}>
-                          {member.firstName} {member.lastName}
+                    <div
+                      className={`${styles.memberItem} ${needsAnswer ? styles.memberItemNeedsAnswer : ''}`}
+                      role="group"
+                      aria-labelledby={`member-${idx}-name`}
+                    >
+                      <span
+                        id={`member-${idx}-name`}
+                        className={`${styles.memberLabel} ${member.isAttending === false ? styles.memberLabelUnchecked : ''}`}
+                      >
+                        {label}
+                      </span>
+
+                      <div className={styles.memberChoice}>
+                        <input
+                          type="radio"
+                          id={`member-${idx}-yes`}
+                          name={`member-${idx}-attending`}
+                          className={styles.radioInput}
+                          checked={member.isAttending === true}
+                          onChange={() => updateMember(idx, 'isAttending', true)}
+                        />
+                        <label htmlFor={`member-${idx}-yes`} className={styles.memberChoiceLabel}>
+                          Yes
                         </label>
-                      )}
+
+                        <input
+                          type="radio"
+                          id={`member-${idx}-no`}
+                          name={`member-${idx}-attending`}
+                          className={styles.radioInput}
+                          checked={member.isAttending === false}
+                          onChange={() => updateMember(idx, 'isAttending', false)}
+                        />
+                        <label htmlFor={`member-${idx}-no`} className={styles.memberChoiceLabel}>
+                          No
+                        </label>
+                      </div>
                     </div>
+
+                    {/* The name is only wanted once they're actually coming. */}
+                    {showNameFields && (
+                      <div className={styles.memberBlankFields}>
+                        <input
+                          type="text"
+                          placeholder="First name"
+                          value={member.firstName}
+                          onChange={e => updateMember(idx, 'firstName', e.target.value)}
+                          className={`${styles.memberNameInput} ${memberErrors[idx] ? styles.memberNameInputError : ''}`}
+                        />
+                        <input
+                          type="text"
+                          placeholder="Last name"
+                          value={member.lastName}
+                          onChange={e => updateMember(idx, 'lastName', e.target.value)}
+                          className={styles.memberNameInput}
+                        />
+                      </div>
+                    )}
+
+                    {needsAnswer && (
+                      <p className={styles.memberNameError}>Please choose Yes or No.</p>
+                    )}
                     {memberErrors[idx] && (
                       <p className={styles.memberNameError}>{memberErrors[idx]}</p>
                     )}
                   </div>
-                ))}
+                  );
+                })}
               </div>
+
+              {/* Raised only on a submit attempt where nobody else is coming —
+                  the case that used to sail through and undercount the party. */}
+              {askSoloConfirm && (
+                <div className={styles.soloConfirm} role="alert">
+                  <p className={styles.soloConfirmText}>
+                    You haven&apos;t included anyone else from your party of {guest.party_size}. Is it just you?
+                  </p>
+                  <div className={styles.soloConfirmActions}>
+                    <button
+                      type="button"
+                      className={styles.soloConfirmYes}
+                      onClick={() => {
+                        soloConfirmedRef.current = true;
+                        setAskSoloConfirm(false);
+                        submitBtnRef.current?.click();
+                      }}
+                    >
+                      Yes, just me
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.soloConfirmNo}
+                      onClick={() => setAskSoloConfirm(false)}
+                    >
+                      Let me fix that
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -521,20 +625,36 @@ export default function RSVPClient({
             )}
             <button
               type="submit"
+              ref={submitBtnRef}
               className={styles.button}
               disabled={isPending}
               onClick={(e) => {
-                // Validate blank member names before submit
                 if (attending && hasPartyMembers) {
-                  const errors: Record<number, string> = {};
-                  memberStates.forEach((m, idx) => {
-                    if (m.isNew && m.isAttending && !m.firstName.trim()) {
-                      errors[idx] = 'Please enter a name so we can add your guest to the table arrangements.';
-                    }
-                  });
-                  if (Object.keys(errors).length > 0) {
+                  // 1. Nobody may be left unanswered — this is the guard that
+                  //    stops a party being silently recorded as one person.
+                  if (party.unanswered.length > 0) {
                     e.preventDefault();
-                    setMemberErrors(errors);
+                    setUnansweredShown(party.unanswered);
+                    memberSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    return;
+                  }
+                  setUnansweredShown([]);
+
+                  // 2. A guest they said Yes to still needs a name.
+                  if (party.missingNames.length > 0) {
+                    e.preventDefault();
+                    setMemberErrors(Object.fromEntries(party.missingNames.map(idx =>
+                      [idx, 'Please enter a name so we can add your guest to the table arrangements.'],
+                    )));
+                    return;
+                  }
+
+                  // 3. Everyone answered No. Answered, so not a slip — but ask
+                  //    once, since it's indistinguishable from a misread form.
+                  if (party.noneAttending && !soloConfirmedRef.current) {
+                    e.preventDefault();
+                    setAskSoloConfirm(true);
+                    memberSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                     return;
                   }
                 }

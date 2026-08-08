@@ -73,6 +73,11 @@ export async function submitRSVP(prevState: RSVPActionState, formData: FormData)
             (m.id === undefined || typeof m.id === 'string') &&
             typeof m.firstName === 'string' &&
             (m.lastName === undefined || typeof m.lastName === 'string') &&
+            // Requiring a real boolean also drops any member the client sent as
+            // null (unanswered). That is the outcome we want: they are neither
+            // counted nor written, leaving their existing row untouched. The
+            // form blocks submission before that can happen — this is the
+            // backstop, not the mechanism.
             typeof m.isAttending === 'boolean'
           )
           .slice(0, Math.max((guest.party_size || 1) - 1, 0));
@@ -84,12 +89,18 @@ export async function submitRSVP(prevState: RSVPActionState, formData: FormData)
 
         // Bound inserts by the slots actually free in the party — otherwise repeated
         // submissions with fresh names could accumulate rows past the allowance.
-        const { count: existingCount } = await supabaseAdmin
+        const { data: existingMembers } = await supabaseAdmin
           .from('guest_members')
-          .select('id', { count: 'exact', head: true })
+          .select('id, added_by_guest')
           .eq('guest_id', guest.id)
           .eq('is_active', true);
-        let freeSlots = Math.max((guest.party_size || 1) - 1 - (existingCount || 0), 0);
+        // Names the guest entered themselves stay theirs to correct. Read from
+        // the database, never from the payload — otherwise a token holder could
+        // claim any member was theirs and rename people the couple named.
+        const guestOwned = new Set(
+          (existingMembers || []).filter(m => m.added_by_guest).map(m => m.id),
+        );
+        let freeSlots = Math.max((guest.party_size || 1) - 1 - (existingMembers?.length || 0), 0);
 
         for (const m of members) {
           if (m.id) {
@@ -97,7 +108,16 @@ export async function submitRSVP(prevState: RSVPActionState, formData: FormData)
             // holder can never mutate members belonging to other invitations
             await supabaseAdmin
               .from('guest_members')
-              .update({ is_attending: m.isAttending })
+              // A blank name never overwrites a good one — the form requires a
+              // name, so an empty string here means a malformed payload, not an
+              // intent to erase.
+              .update(guestOwned.has(m.id) && m.firstName.trim()
+                ? {
+                    is_attending: m.isAttending,
+                    first_name: m.firstName.trim().slice(0, 100),
+                    last_name: m.lastName?.trim().slice(0, 100) || null,
+                  }
+                : { is_attending: m.isAttending })
               .eq('id', m.id)
               .eq('guest_id', guest.id);
           } else if (m.firstName.trim() && freeSlots > 0) {
@@ -110,6 +130,8 @@ export async function submitRSVP(prevState: RSVPActionState, formData: FormData)
                 first_name: m.firstName.trim().slice(0, 100),
                 last_name: m.lastName?.trim().slice(0, 100) || null,
                 is_attending: m.isAttending,
+                // Marks it editable next time they come back.
+                added_by_guest: true,
               });
           }
           // Blank slot with no name + checked: still counted in attendingCount above,
