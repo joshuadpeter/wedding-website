@@ -7,11 +7,13 @@ import { validateGuestImport, toImportPayload, buildImportTemplateCsv, type Impo
 import { buildGuestExportRows } from '@/lib/guest-export';
 import { downloadTextFile, downloadBlob } from '@/lib/browser-download';
 import { useGuestFilters } from './hooks/useGuestFilters';
+import { useGuestSort } from './hooks/useGuestSort';
 import { useBulkSelection } from './hooks/useBulkSelection';
 import { computeGuestStats, StatsBar } from '../StatsBar';
 import styles from './guests.module.css';
 import MemberEditor from './components/MemberEditor';
 import MemberSubRow from './components/MemberSubRow';
+import SortableHeader from './components/SortableHeader';
 import EditGuestModal from './components/EditGuestModal';
 import type { GuestRow, GuestWithMembers, SeatTable, SeatAssignFn } from './types';
 
@@ -94,6 +96,10 @@ export default function GuestManager({
     filters, filteredGuests, tags: uniqueTags, isFiltered: hasActiveFilters, reset: resetFilters,
     setSearch, setStatus, setCeremony, setPrinted, setTag,
   } = useGuestFilters(guests);
+
+  // Sorting runs on the filtered rows, so it reorders what's on screen without
+  // changing which guests a bulk action would touch.
+  const { sort, sortedGuests, toggle: toggleSort } = useGuestSort(filteredGuests);
 
   // Phase 5b: View toggle (persisted)
   const [compactView, setCompactView] = useState(() => {
@@ -554,17 +560,18 @@ export default function GuestManager({
                 />
               </th>
               <th style={{ width: '2rem' }}></th>
-              <th>Name</th>
-              <th>Party</th>
-              <th>Ceremony</th>
-              <th>Status</th>
-              {!compactView && <th>RSVP&apos;d At</th>}
-              {!compactView && <th>RSVP By</th>}
+              <SortableHeader label="Name" sortKey="name" sort={sort} onSort={toggleSort} />
+              <SortableHeader label="Party" sortKey="party" sort={sort} onSort={toggleSort} />
+              <SortableHeader label="Ceremony" sortKey="ceremony" sort={sort} onSort={toggleSort} />
+              <SortableHeader label="Status" sortKey="status" sort={sort} onSort={toggleSort} />
+              <SortableHeader label="Opened" sortKey="opened" sort={sort} onSort={toggleSort} align="center" />
+              {!compactView && <SortableHeader label="RSVP&apos;d At" sortKey="responded" sort={sort} onSort={toggleSort} />}
+              {!compactView && <SortableHeader label="RSVP By" sortKey="expires" sort={sort} onSort={toggleSort} />}
               <th>Actions</th>
             </tr>
           </thead>
           <tbody>
-            {filteredGuests.map((guest) => {
+            {sortedGuests.map((guest) => {
               const expiry = formatExpiry(guest.token_expires_at);
               return (
               <React.Fragment key={guest.id}>
@@ -619,6 +626,20 @@ export default function GuestManager({
                     <span className={`${styles.statusBadge} ${styles['status' + guest.rsvp_status]}`}>
                       {guest.rsvp_status}
                     </span>
+                  </td>
+                  <td style={{ textAlign: 'center' }}>
+                    {guest.access_count ? (
+                      <span
+                        className={styles.openedCount}
+                        title={guest.last_accessed_at
+                          ? `Last opened ${new Date(guest.last_accessed_at).toLocaleString()}`
+                          : undefined}
+                      >
+                        {guest.access_count}
+                      </span>
+                    ) : (
+                      <span className={styles.openedNever} title="This guest has never opened their invite">—</span>
+                    )}
                   </td>
                   {!compactView && (
                   <td>
@@ -689,7 +710,7 @@ export default function GuestManager({
             })}
             {filteredGuests.length === 0 && (
               <tr>
-                <td colSpan={compactView ? 7 : 9} className={styles.emptyState}>
+                <td colSpan={compactView ? 8 : 10} className={styles.emptyState}>
                   {hasActiveFilters
                     ? 'No guests match your filters.'
                     : 'No guests added yet. Click "Add Guest" to start.'}

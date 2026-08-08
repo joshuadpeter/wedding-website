@@ -1227,3 +1227,54 @@
   padding: 1rem;
   font-weight: 500;
 }
+
+/* ── Sortable column headers ─────────────────────────────────────────────── */
+/* A real button so the column is keyboard-reachable; it inherits the <th>
+   typography so the header still reads as a header, not a control. */
+.sortHeaderBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sortHeaderBtn:hover {
+  color: #374151;
+}
+
+.sortHeaderBtnActive {
+  color: #1a2844;
+}
+
+/* The idle ↕ stays faint so only the sorted column draws the eye; it comes up
+   on hover and focus to advertise that the header is clickable at all. */
+.sortArrow {
+  font-size: 0.65em;
+  opacity: 0.25;
+  transition: opacity 0.15s ease;
+}
+
+.sortHeaderBtn:hover .sortArrow,
+.sortHeaderBtn:focus-visible .sortArrow,
+.sortHeaderBtnActive .sortArrow {
+  opacity: 1;
+}
+
+/* ── Invite-opened count ─────────────────────────────────────────────────── */
+.openedCount {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: #374151;
+}
+
+.openedNever {
+  color: #9ca3af;
+}

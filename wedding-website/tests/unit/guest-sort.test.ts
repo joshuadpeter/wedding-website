@@ -1,0 +1,101 @@
+import { describe, it, expect } from 'vitest';
+import { sortGuests, nextSort, type SortKey } from '@/lib/guest-sort';
+
+const guest = (over: Partial<Record<string, unknown>> = {}) => ({
+  first_name: 'Alex', last_name: 'Smith', party_size: 1,
+  rsvp_status: 'pending', ceremony_invited: true, attending_ceremony: null,
+  access_count: 0, rsvp_responded_at: null, token_expires_at: null,
+  ...over,
+}) as any;
+
+/** Sorted first names, so expectations read as the visible order. */
+const order = (guests: unknown[], key: SortKey, direction: 'asc' | 'desc' = 'asc') =>
+  sortGuests(guests as any, { key, direction }).map((g: any) => g.first_name);
+
+describe('sortGuests', () => {
+  it('returns the list untouched when nothing is sorted', () => {
+    const list = [guest({ first_name: 'Zoe' }), guest({ first_name: 'Adam' })];
+    expect(sortGuests(list, null)).toBe(list);
+  });
+
+  it('does not mutate the input', () => {
+    const list = [guest({ first_name: 'Zoe' }), guest({ first_name: 'Adam' })];
+    sortGuests(list, { key: 'name', direction: 'asc' });
+    expect(list.map(g => g.first_name)).toEqual(['Zoe', 'Adam']);
+  });
+
+  it('sorts by the displayed name, case-insensitively, and reverses', () => {
+    const list = [guest({ first_name: 'zoe' }), guest({ first_name: 'Adam' }), guest({ first_name: 'Mia' })];
+    expect(order(list, 'name')).toEqual(['Adam', 'Mia', 'zoe']);
+    expect(order(list, 'name', 'desc')).toEqual(['zoe', 'Mia', 'Adam']);
+  });
+
+  it('sorts party size numerically, not as text', () => {
+    // The bug worth guarding: string comparison puts 10 before 2.
+    const list = [guest({ first_name: 'Ten', party_size: 10 }), guest({ first_name: 'Two', party_size: 2 })];
+    expect(order(list, 'party')).toEqual(['Two', 'Ten']);
+  });
+
+  it('ranks ceremony from not-invited through reception-only to attending', () => {
+    const list = [
+      guest({ first_name: 'Attending', ceremony_invited: true, attending_ceremony: true }),
+      guest({ first_name: 'NotInvited', ceremony_invited: false }),
+      guest({ first_name: 'ReceptionOnly', ceremony_invited: true, attending_ceremony: false }),
+    ];
+    expect(order(list, 'ceremony')).toEqual(['NotInvited', 'ReceptionOnly', 'Attending']);
+  });
+
+  it('sorts by invite opens, treating a null count as never opened', () => {
+    const list = [
+      guest({ first_name: 'Twice', access_count: 2 }),
+      guest({ first_name: 'Null', access_count: null }),
+      guest({ first_name: 'Once', access_count: 1 }),
+    ];
+    expect(order(list, 'opened')).toEqual(['Null', 'Once', 'Twice']);
+  });
+
+  it('sorts dates chronologically', () => {
+    const list = [
+      guest({ first_name: 'Later', rsvp_responded_at: '2026-03-02T00:00:00Z' }),
+      guest({ first_name: 'Earlier', rsvp_responded_at: '2026-01-09T00:00:00Z' }),
+    ];
+    // Text sorting would also get this right by luck; the point is that
+    // '2026-01-09' vs '2026-3-2'-style values compare as instants.
+    expect(order(list, 'responded')).toEqual(['Earlier', 'Later']);
+  });
+
+  it('keeps blank cells at the bottom in BOTH directions', () => {
+    // Reversing a plain comparator would float every un-responded guest to the
+    // top, burying the rows you actually sorted for.
+    const list = [
+      guest({ first_name: 'NoDate', rsvp_responded_at: null }),
+      guest({ first_name: 'Later', rsvp_responded_at: '2026-03-02T00:00:00Z' }),
+      guest({ first_name: 'Earlier', rsvp_responded_at: '2026-01-09T00:00:00Z' }),
+    ];
+    expect(order(list, 'responded')).toEqual(['Earlier', 'Later', 'NoDate']);
+    expect(order(list, 'responded', 'desc')).toEqual(['Later', 'Earlier', 'NoDate']);
+  });
+
+  it('breaks ties by name so rows do not shuffle between reloads', () => {
+    const list = [
+      guest({ first_name: 'Zoe', party_size: 2 }),
+      guest({ first_name: 'Adam', party_size: 2 }),
+    ];
+    expect(order(list, 'party')).toEqual(['Adam', 'Zoe']);
+  });
+});
+
+describe('nextSort', () => {
+  it('starts a new column ascending', () => {
+    expect(nextSort(null, 'name')).toEqual({ key: 'name', direction: 'asc' });
+    expect(nextSort({ key: 'party', direction: 'desc' }, 'name'))
+      .toEqual({ key: 'name', direction: 'asc' });
+  });
+
+  it('cycles the active column asc → desc → off', () => {
+    const asc = nextSort(null, 'name')!;
+    const desc = nextSort(asc, 'name')!;
+    expect(desc).toEqual({ key: 'name', direction: 'desc' });
+    expect(nextSort(desc, 'name')).toBeNull();
+  });
+});
