@@ -598,12 +598,40 @@ wedding-website/
 
 ---
 
-### Phase 10 — Final Polish (Pre-Launch) 🔲
+### Phase 10 — v1 Launch (Pre-Invite) 🔲
 
-> Last pass before the wedding — cross-browser QA and performance audit.
+> **Scope is frozen for v1: verify what exists, don't add features.** The owner's
+> own wedding is the v1 user and invitations go out shortly, so anything printed
+> is effectively permanent.
 
-- [ ] **Cross-Browser** — Verify on Safari, Firefox.
-- [ ] **Lighthouse Audit #2** — Final performance and accessibility audit before launch.
+**Blocking — before generating any printed invite**
+
+The invite QR encodes `new URL(request.url).origin` — whatever domain the admin
+was browsing when the image was generated. Generate invites from the
+`.vercel.app` domain and every printed card points there forever; reprinting
+isn't an option once they're posted. So: **connect the custom domain first**,
+set `NEXT_PUBLIC_SITE_URL` to it, then generate and scan one test invite on a
+real phone.
+
+**Live smoke test.** Several features shipped in quick succession and have never
+been exercised on the real deployment: bulk invite export (briefly broken by
+rate limiting), guest-recognition cookie, declined-guest gating, Add to
+Calendar, and the seating chart / venue QR.
+
+**Quality pass.** Cross-browser (Safari, Firefox — E2E only runs Chromium) and
+Lighthouse #2.
+
+**Operational.** A Supabase backup before invites go out, since the guest list
+becomes irreplaceable once RSVPs arrive; and `verify.sql` green against prod.
+
+See `plans/task.md` → Phase 10 for the itemised checklist.
+
+#### Deferred out of v1
+- **Guest-facing email invitations (Resend)** — invites are being sent by hand.
+  A narrower version may return later: **admin alert emails** for site errors or
+  RSVP notifications, not guest mail.
+- **Travel & Accommodations** — not needed for this venue; moved to the resale
+  backlog.
 
 ---
 
@@ -655,5 +683,5 @@ wedding-website/
 | **Phase 8** | ✅ Done | **Seating** — drag-and-drop board (per-person, capacity, RSVP flags), guest-management + CSV seating, printable chart, personal seat + visibility toggle, public venue finder & QR |
 | **Phase 9** | ✅ Done | **Ceremony attendance** (RSVP question, headcount stat, admin override) **+ gallery carousel** with a 20-photo cap |
 | **Phase T** | 🔄 In progress | **Automated Testing Suite** — unit (46 ✅) + bootstrap (seed/verify) + security (✅ vs live) + CI done; E2E (Playwright + test project) pending |
-| **Phase 10** | 🔲 Planned | **Final Polish — Cross-Browser QA & Lighthouse Audit** |
+| **Phase 10** | 🔲 Planned | **v1 Launch (Pre-Invite)** — verify against the live site; custom domain is blocking for printed invites |
 | **🎯 Wedding** | **October 10, 2026** | **🎉** |
