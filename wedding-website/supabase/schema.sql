@@ -157,6 +157,10 @@ CREATE TABLE public.guest_members (
     last_name            VARCHAR,
     dietary_restrictions TEXT,
     is_attending         BOOLEAN DEFAULT NULL,
+    -- TRUE when the guest typed this person in themselves on the RSVP form,
+    -- rather than the couple naming them up front. Decides whether the name
+    -- stays editable when they come back to change their response.
+    added_by_guest       BOOLEAN NOT NULL DEFAULT FALSE,
     sort_order           INT DEFAULT 0,
     created_at           TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
@@ -291,3 +295,18 @@ GRANT ALL ON public.seat_assignments TO authenticated, service_role;
 --   TRUE  = attending the ceremony
 --   FALSE = reception only
 ALTER TABLE public.guests ADD COLUMN IF NOT EXISTS attending_ceremony BOOLEAN;
+
+
+-- ==========================================
+-- 14. Guest Members — Guest-entered Names (Phase 10)
+-- ==========================================
+-- A guest given an unnamed party slot ("Guest 3") types a name on the RSVP
+-- form. Without this flag, that person comes back on a later edit looking
+-- exactly like someone the couple had named, so the guest could not correct
+-- their own typo — and letting them edit *every* member instead would mean a
+-- token holder could rename people the couple had entered.
+--
+-- Defaults FALSE, so anything already in the table is treated as couple-named
+-- and stays read-only. Idempotent — safe to run as a migration.
+ALTER TABLE public.guest_members
+  ADD COLUMN IF NOT EXISTS added_by_guest BOOLEAN NOT NULL DEFAULT FALSE;

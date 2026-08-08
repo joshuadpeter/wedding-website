@@ -86,6 +86,140 @@ test('a solo guest can accept, and it persists', async ({ page }) => {
   }
 });
 
+/**
+ * Party headcount.
+ *
+ * Until Aug 2026 these members were checkboxes that defaulted to unticked, and
+ * nothing stopped a submit with none ticked — a party of four that missed the
+ * section was silently stored as one. Every test in this file was a solo guest,
+ * which is exactly why that survived. These cover the guard.
+ */
+test('submitting is blocked while any party member is unanswered', async ({ page }) => {
+  const { token, id } = await seedGuest({ partySize: 3, members: ['Ada', 'Grace'] });
+  try {
+    await page.goto(`/rsvp/${token}`);
+    await page.locator('label[for="attending-yes"]').click();
+
+    // Answer for one of the two, then try to submit.
+    await page.locator('label[for="member-0-yes"]').click();
+    await page.locator('button[type="submit"]').click();
+
+    await expect(page.getByText(/please choose yes or no/i)).toBeVisible();
+    await expect(page.getByRole('heading', { name: /thank you/i })).toBeHidden();
+
+    // Nothing reached the database.
+    const { data } = await db.from('guests').select('rsvp_status').eq('id', id).single();
+    expect(data?.rsvp_status).toBe('pending');
+  } finally {
+    await cleanup(id);
+  }
+});
+
+test('answering Yes for the party records the full headcount', async ({ page }) => {
+  const { token, id } = await seedGuest({ partySize: 3, members: ['Ada', 'Grace'] });
+  try {
+    await page.goto(`/rsvp/${token}`);
+    await page.locator('label[for="attending-yes"]').click();
+    await page.locator('label[for="member-0-yes"]').click();
+    await page.locator('label[for="member-1-yes"]').click();
+
+    // The running total reflects the answers before submitting.
+    await expect(page.getByText(/3 of 3 attending/i)).toBeVisible();
+    await page.locator('button[type="submit"]').click();
+
+    await expect(page.getByRole('heading', { name: /thank you/i })).toBeVisible();
+    const { data } = await db
+      .from('guests').select('attending_count').eq('id', id).single();
+    expect(data?.attending_count).toBe(3);
+  } finally {
+    await cleanup(id);
+  }
+});
+
+test('answering No for everyone asks for confirmation before recording a party of one', async ({ page }) => {
+  const { token, id } = await seedGuest({ partySize: 3, members: ['Ada', 'Grace'] });
+  try {
+    await page.goto(`/rsvp/${token}`);
+    await page.locator('label[for="attending-yes"]').click();
+    await page.locator('label[for="member-0-no"]').click();
+    await page.locator('label[for="member-1-no"]').click();
+    await page.locator('button[type="submit"]').click();
+
+    // Answered, so not a slip — but indistinguishable from a misread form,
+    // so it is confirmed rather than assumed.
+    await expect(page.getByText(/is it just you/i)).toBeVisible();
+    await expect(page.getByRole('heading', { name: /thank you/i })).toBeHidden();
+
+    await page.getByRole('button', { name: /yes, just me/i }).click();
+    await expect(page.getByRole('heading', { name: /thank you/i })).toBeVisible();
+
+    const { data } = await db
+      .from('guests').select('attending_count').eq('id', id).single();
+    expect(data?.attending_count).toBe(1);
+  } finally {
+    await cleanup(id);
+  }
+});
+
+test('a guest can name an extra guest they are bringing', async ({ page }) => {
+  const { token, id } = await seedGuest({ partySize: 2 });   // one unnamed slot
+  try {
+    await page.goto(`/rsvp/${token}`);
+    await page.locator('label[for="attending-yes"]').click();
+    await page.locator('label[for="member-0-yes"]').click();
+
+    // Saying Yes to a blank slot reveals the name fields, and a name is required.
+    await page.locator('button[type="submit"]').click();
+    await expect(page.getByText(/please enter a name/i)).toBeVisible();
+
+    await page.getByPlaceholder('First name').fill('Hopper');
+    await page.locator('button[type="submit"]').click();
+
+    await expect(page.getByRole('heading', { name: /thank you/i })).toBeVisible();
+    const { data } = await db
+      .from('guest_members').select('first_name, is_attending').eq('guest_id', id);
+    expect(data).toEqual([{ first_name: 'Hopper', is_attending: true }]);
+  } finally {
+    await cleanup(id);
+  }
+});
+
+test('a guest can correct a name they entered, but not one the couple entered', async ({ page }) => {
+  // party of 3: one member the couple named, one blank slot for the guest.
+  const { token, id } = await seedGuest({ partySize: 3, members: ['Ada'] });
+  try {
+    await page.goto(`/rsvp/${token}`);
+    await page.locator('label[for="attending-yes"]').click();
+    await page.locator('label[for="member-0-yes"]').click();
+    await page.locator('label[for="member-1-yes"]').click();
+    await page.getByPlaceholder('First name').fill('Grce');   // typo, on purpose
+    await page.locator('button[type="submit"]').click();
+    await expect(page.getByRole('heading', { name: /thank you/i })).toBeVisible();
+
+    // Come back to fix it.
+    await page.goto(`/rsvp/${token}`);
+    await page.getByRole('button', { name: /update rsvp|edit response/i }).first().click();
+
+    // Their own entry is still editable; the couple's member is not.
+    await expect(page.getByPlaceholder('First name')).toHaveValue('Grce');
+    await expect(page.getByPlaceholder('First name')).toHaveCount(1);
+
+    await page.getByPlaceholder('First name').fill('Grace');
+    await page.locator('button[type="submit"]').click();
+    await expect(page.getByRole('heading', { name: /thank you/i })).toBeVisible();
+
+    const { data } = await db
+      .from('guest_members').select('first_name, added_by_guest').eq('guest_id', id)
+      .order('added_by_guest');
+    expect(data).toEqual([
+      { first_name: 'Ada', added_by_guest: false },    // untouched
+      { first_name: 'Grace', added_by_guest: true },   // corrected
+    ]);
+  } finally {
+    await cleanup(id);
+  }
+});
+
 test('a guest can decline, and no one is counted as attending', async ({ page }) => {
   const { token, id } = await seedGuest({ partySize: 2, members: ['Partner'] });
   try {

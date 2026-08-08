@@ -176,6 +176,8 @@ export interface Database {
           dietary_restrictions: string | null
           is_attending: boolean | null
           is_active: boolean
+          /** TRUE when the guest typed this person in on the RSVP form. */
+          added_by_guest: boolean
           sort_order: number
           created_at: string
         }
@@ -187,6 +189,7 @@ export interface Database {
           dietary_restrictions?: string | null
           is_attending?: boolean | null
           is_active?: boolean
+          added_by_guest?: boolean
           sort_order?: number
           created_at?: string
         }
@@ -198,6 +201,7 @@ export interface Database {
           dietary_restrictions?: string | null
           is_attending?: boolean | null
           is_active?: boolean
+          added_by_guest?: boolean
           sort_order?: number
           created_at?: string
         }
