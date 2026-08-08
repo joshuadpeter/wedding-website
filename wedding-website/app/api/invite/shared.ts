@@ -85,7 +85,7 @@ export const LAYER_TYPE_OPTIONS: { value: LayerType; label: string; group: strin
   { value: 'venue_address', label: 'Venue Address', group: 'From Settings' },
   { value: 'rsvp_deadline', label: 'RSVP Deadline', group: 'From Settings' },
   { value: 'guest_name', label: 'Guest Name', group: 'Guest Data' },
-  { value: 'party_heading', label: '"And Party" Heading', group: 'Guest Data' },
+  { value: 'party_heading', label: 'Party Heading ("&")', group: 'Guest Data' },
   { value: 'party_members', label: 'Party Member Names', group: 'Guest Data' },
   { value: 'exclusivity_note', label: 'Exclusivity Note', group: 'Guest Data' },
   { value: 'qr_code', label: 'QR Code', group: 'Special' },
@@ -128,13 +128,30 @@ export const DEFAULT_P1_LAYERS: TextLayer[] = [
 
 export const DEFAULT_P2_LAYERS: TextLayer[] = [
   layer({ id: 'p2-01', label: 'Guest Name', type: 'guest_name', fontFamily: 'CormorantBold', fontSize: 0.035, letterSpacing: '0.15em', textTransform: 'uppercase', x: 0.5, y: 0.22 }),
-  layer({ id: 'p2-02', label: 'And Party', type: 'party_heading', fontSize: 0.03, color: '#2c3e5a', letterSpacing: '0.2em', textTransform: 'uppercase', x: 0.5, y: 0.27 }),
+  // A single "&" gains nothing from letter spacing — and trailing spacing on a
+  // one-glyph line pushes it off centre — so this one stays at normal.
+  layer({ id: 'p2-02', label: 'Party Heading', type: 'party_heading', fontSize: 0.03, color: '#2c3e5a', textTransform: 'uppercase', x: 0.5, y: 0.27 }),
   layer({ id: 'p2-03', label: 'Party Members', type: 'party_members', fontSize: 0.022, letterSpacing: '0.12em', x: 0.5, y: 0.32 }),
   layer({ id: 'p2-04', label: 'QR Code', type: 'qr_code', fontSize: 0.3, x: 0.5, y: 0.45 }),
   layer({ id: 'p2-05', label: 'Scan to RSVP', type: 'text', text: 'scan to rsvp', fontSize: 0.016, color: '#2c3e5a', letterSpacing: '0.2em', textTransform: 'uppercase', x: 0.5, y: 0.58 }),
   layer({ id: 'p2-06', label: 'RSVP Deadline', type: 'rsvp_deadline', fontSize: 0.015, color: '#2c3e5a', letterSpacing: '0.2em', textTransform: 'uppercase', x: 0.5, y: 0.62 }),
   layer({ id: 'p2-07', label: 'Gifting', type: 'gifting', fontFamily: 'CormorantBold', fontSize: 0.022, letterSpacing: '0.18em', textTransform: 'uppercase', x: 0.5, y: 0.72 }),
 ];
+
+/**
+ * Vertical gaps inside the guest-name group (name → heading → member names),
+ * as fractions of the page height.
+ *
+ * Shared because the group is rendered twice — once by the server for the real
+ * invite, once by the admin editor for the live preview. Kept here so the two
+ * can't drift apart and quietly disagree about the layout.
+ */
+export const GROUP_GAPS = {
+  /** Guest name → "&" heading. */
+  heading: 0.004,
+  /** Heading → the first member name. */
+  members: 0.003,
+} as const;
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
    Date formatting helper
@@ -246,7 +263,7 @@ export function resolveLayerContent(layer: TextLayer, ctx: LayerContext): string
       return `RSVP by ${formatted}`;
     }
     case 'guest_name':     return ctx.guestName;
-    case 'party_heading':  return ctx.partyMembers.length > 0 ? 'and party' : null;
+    case 'party_heading':  return ctx.partyMembers.length > 0 ? '&' : null;
     case 'invite_line_1':  return 'together with their families';
     case 'invite_line_2':  return `invite ${ctx.guestName}`;
     case 'invite_line_3':  return 'to celebrate their wedding';
@@ -274,7 +291,7 @@ export function resolveLayerDefault(layer: TextLayer, ctx: LayerContext): string
       return `RSVP by ${formatDateDisplay(ctx.rsvpDeadline, layer.dateFormat)}`;
     }
     case 'guest_name':     return ctx.guestName;
-    case 'party_heading':  return ctx.partyMembers.length > 0 ? 'and party' : null;
+    case 'party_heading':  return ctx.partyMembers.length > 0 ? '&' : null;
     case 'invite_line_1':  return 'together with their families';
     case 'invite_line_2':  return `invite ${ctx.guestName}`;
     case 'invite_line_3':  return 'to celebrate their wedding';

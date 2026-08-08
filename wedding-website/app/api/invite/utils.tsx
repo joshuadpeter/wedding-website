@@ -251,7 +251,7 @@ export async function fetchWeddingConfig(): Promise<WeddingConfig> {
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 
 import type { LayerContext } from './shared';
-import { resolveLayerContent, DEFAULT_P1_LAYERS, DEFAULT_P2_LAYERS } from './shared';
+import { resolveLayerContent, GROUP_GAPS, DEFAULT_P1_LAYERS, DEFAULT_P2_LAYERS } from './shared';
 
 export interface RenderContext {
   layerCtx: LayerContext;
@@ -351,16 +351,21 @@ export function renderLayersJsx(
     textTransform: l.textTransform,
   });
 
+  // Resolved through resolveLayerContent, not read straight off the context, so
+  // a custom text override on the name or heading layer is honoured here too.
+  const nameText = resolveLayerContent(nameLayer, layerCtx);
+  const headingText = headingLayer ? resolveLayerContent(headingLayer, layerCtx) : null;
+
   const group = (
     <div key={nameLayer.id} style={groupStyle}>
-      <div style={textStyle(nameLayer)}>{layerCtx.guestName}</div>
-      {members.length > 0 && headingLayer && (
-        <div style={{ ...textStyle(headingLayer), marginTop: Math.round(height * 0.009) }}>
-          and party
+      <div style={textStyle(nameLayer)}>{nameText}</div>
+      {members.length > 0 && headingLayer && headingText && (
+        <div style={{ ...textStyle(headingLayer), marginTop: Math.round(height * GROUP_GAPS.heading) }}>
+          {headingText}
         </div>
       )}
       {members.length > 0 && membersLayer && (
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: Math.round(height * 0.006) }}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: Math.round(height * GROUP_GAPS.members) }}>
           {members.map((name, i) => (
             <div key={i} style={{ ...textStyle(membersLayer), marginTop: i > 0 ? 6 : 0 }}>
               {name}

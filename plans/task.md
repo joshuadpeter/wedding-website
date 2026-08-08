@@ -220,7 +220,7 @@
 - [x] Add public `app/error.tsx` boundary
 - [x] Unify server-action error contract (`deleteGuest`/`deleteVendor` now return `{ error }` like the others) — _done_
 - [x] Fix `database.types.ts` drift vs. `schema.sql` — _done (see Tech-Debt Follow-ups)_
-- [ ] _Deferred:_ split large manager components (`GuestManager` ~1584, `SettingsForm` ~1238, `VendorManager` ~888 LOC). _Nonce-based CSP: decided against — see Tech-Debt Follow-ups._
+- [x] Split `GuestManager` — 1584 → **999 LOC**, 40 → 21 `useState`, across three phases (components, logic → `lib/`, hooks). _`SettingsForm`/`VendorManager` moved to the resale backlog; nonce-based CSP decided against._
 
 ### De-brand for Resale + Docs ✅
 - [x] `generateMetadata()` builds SEO/OG from settings (`lib/wedding-meta.ts`); same for invite-not-found + vendor run-sheet PDF
@@ -317,7 +317,7 @@
 - [x] `/`, `/login`, `/seating`, unknown RSVP/vendor tokens all render as expected (read-only E2E, safe against any environment)
 - [x] Security headers asserted through a real browser (CSP, X-Frame-Options, nosniff, Referrer/Permissions policy) + every `/admin/*` route and `/seating-chart` redirect anonymous visitors
 - [ ] (Optional) Lighthouse CI budget → ties into Phase 10
-- [ ] Run E2E in CI — steps are wired but skip until a non-production Supabase is set as repo secrets (or `supabase start` is added to the workflow)
+- [x] Run E2E in CI — the workflow starts a local Supabase stack (`supabase start`) and runs the full suite, so no secrets or shared test project are needed
 
 > 💡 **Learning note — the `BASE_URL` trap:** the app-URL env var is `TEST_BASE_URL`, not `BASE_URL`. Vite reserves `BASE_URL` (`import.meta.env.BASE_URL`) and statically rewrites `process.env.BASE_URL` to `"/"`, so a var named `BASE_URL` silently never reaches a Vitest test. Also: env-gate at **runtime** (`ctx.skip()`), not `describe.skipIf` — skipIf is evaluated at collection time, before per-run env is applied.
 
@@ -339,9 +339,58 @@
 - [x] Gallery **hard cap of 20 photos** (`GALLERY_MAX`) with a live `N / 20` count, recommended-count note, and Add tile hidden at the cap
 - [x] 💡 Designed via an interactive mockup + localhost iteration before shipping (hover-expand behaviour and uncropped sizing were both refined from feedback)
 
-## Phase 10: Final Polish (Pre-Launch) 🔲
-- [ ] **Cross-Browser** — Verify on Safari, Firefox
-- [ ] **Lighthouse Audit #2** — Final performance & accessibility audit before launch
+## Phase 10: v1 Launch (Pre-Invite) 🔲
+
+> Everything here is **verification against the live site**, not new work. The
+> automated suite (108 unit/integration + 38 E2E) covers behaviour, but several
+> features shipped in quick succession and have never been exercised on the real
+> deployment.
+
+### Blocking — do before generating any printed invite
+- [ ] **Custom domain connected**, and `NEXT_PUBLIC_SITE_URL` pointed at it.
+      The invite QR bakes in the domain it was generated from (see Scope
+      decisions). Get this right first; printed cards can't be recalled.
+- [ ] Generate **one test invite** from the final domain, scan it with a real
+      phone, and confirm it opens that guest's RSVP page.
+
+### Live smoke test — recently shipped, never verified in production
+- [ ] **Bulk invite export** (ZIP + PDF) completes for a realistic guest count.
+      Rate limiting went live recently and briefly broke this; admins are now
+      exempt, but it's worth one real run.
+- [ ] **Guest recognition**: open a guest's `?t=` link — the token should vanish
+      from the address bar, and the site still recognise them on a later visit.
+- [ ] **Declined guest**: after declining, the event/schedule/venue sections
+      should disappear while the public page still works.
+- [ ] **Add to Calendar** on a phone — opens Google Calendar with the right date.
+- [ ] Normal browsing doesn't trip the rate limits.
+- [ ] **Seating**: assign a few guests, print the chart, scan the venue QR.
+
+### Quality pass
+- [ ] **Cross-browser** — Safari and Firefox (E2E only runs Chromium)
+- [x] **Lighthouse Audit #2** (Aug 2026, production build) —
+      **Accessibility 100 · Best Practices 100 · SEO 100 · Performance 79.**
+      FCP 0.9s, TBT 0ms, CLS 0, Speed Index 1.0s all score 100; the only weak
+      metric is **LCP 5.9s**, and the LCP element is the hero *text*, not an
+      image. Cause: `.heroContent > *` starts at `opacity: 0` and only fades in
+      once JS hydrates and an IntersectionObserver fires, plus a staggered
+      `transition-delay` — so the hero is scroll-revealed for a scroll that
+      never happens, since it's always above the fold.
+      **Accepted, not fixed.** Lighthouse throttles to slow-4G + 4× CPU, so the
+      real-world delay is far smaller; the fade is a deliberate design choice;
+      and the usual reasons to chase LCP (SEO ranking, bounce, conversions)
+      don't apply to a `noindex` invite-only site. _Cheap fix if ever wanted:
+      swap the JS-gated transition for a pure CSS animation on the hero only,
+      keeping scroll-reveal for sections below the fold._
+
+### Operational
+- [ ] **Supabase backup — owner-triggered.** The couple decides when to take it;
+      do not run backups or exports against production without being asked.
+      The point of no return is the first real RSVP: from then on the guest list
+      holds data that exists nowhere else. Worth one before invites go out, and
+      periodically as responses come in.
+      _Free tier has no automatic PITR — a manual export from the dashboard, or
+      `pg_dump` against the connection string, is the whole safety net._
+- [ ] Re-run `supabase/verify.sql` against production (expect 19/19)
 
 ---
 
@@ -363,7 +412,7 @@
 ### Tech-Debt Follow-ups (from Phase 7.5 review — deferred, not blocking)
 - [x] Fix `lib/database.types.ts` drift vs. `schema.sql` — removed phantom `guests.rsvp_deadline`, corrected `access_logs` (`guest_id` → `invite_token`, `ip_address` non-null), added `admin_users.role`. Reconciled by hand (no CLI creds available); added a header note on regenerating with `supabase gen types` when linked
 - [x] Unify server-action error contract — `deleteGuest`/`deleteVendor` now return `{ error }`/`{ success }` like the others; callers check `res?.error`
-- [ ] Split the large manager components (`GuestManager` ~1584 LOC, `SettingsForm` ~1238, `VendorManager` ~888) — **next up**; the E2E suite now provides the safety net
+- [x] Split `GuestManager` (1584 → 999 LOC): extracted `MemberEditor`/`MemberSubRow`/`EditGuestModal` + `types.ts`, then export/template/download logic into `lib/`, then `useGuestFilters`/`useBulkSelection`. Removed dead `toggleSelectAll` that would have selected rows hidden by a filter. _`SettingsForm`/`VendorManager` deferred to resale backlog._
 - [~] ~~Move to a nonce-based CSP `script-src`~~ — **decided against (Aug 2026).** `'unsafe-inline'` stays. Rationale: the app has **no HTML-injection sink** (no `dangerouslySetInnerHTML`, no user-supplied HTML rendered; output goes through React escaping or Satori text), so a nonce would guard a hole that doesn't exist. Against that, CSP would have to move into `proxy.ts` and be generated per request, and a mistake blocks scripts and renders the site **blank** — a failure only visible in a browser console. `style-src` would still need `'unsafe-inline'` for React inline styles either way, so it's a partial win at best. Revisit only if a buyer's security review requires it.
 - [x] Expose **accent colour + favicon** as settings (admin → Settings → Branding); accent injected on `<html>` with derived dark/light shades, favicon via `generateMetadata`. Values validated in `lib/theme.ts`. _Fonts still hard-coded via `next/font` — a larger follow-up._
 - [x] Removed the render-blocking Google Fonts `@import` from 3 CSS modules — `lib/google-fonts.ts` now emits a `<link>` for only the families a page needs. Vendor RSVP page went from **12 families to 2**; the full picker set loads only on admin settings
@@ -382,7 +431,30 @@
 - [x] 🚨 **`proxy.ts` was gitignored and had never been committed.** In Next 16 `proxy.ts` IS the middleware file, so Phase 7.5 **rate limiting and Supabase session refresh were never deployed** — they only ever ran locally. Un-ignored, committed, verified (`ƒ Proxy (Middleware)` in the build)
 - [x] **Rate limits retuned + admins exempted.** Limits are per-IP per-route-prefix (not per token), so bulk invite export — 2 image fetches per guest from one IP — was being cut off at 20/min. Signed-in admins now bypass the limiter; anonymous limits raised to **200/min** on `/rsvp/` (guests share venue-wifi/CGNAT IPs) and **40/min** on invite images
 
-### Future Considerations
-- [ ] **Travel & Accommodations** — Section with hotel and travel info
-- [ ] **Custom Domain** — Set up a custom domain for the wedding site
-- [ ] **Email Notifications** — Send digital invitations with embedded QR codes via Resend
+### Scope decisions for v1 (Aug 2026)
+
+> The owner's own wedding is the v1 user. Scope is frozen: **verify what exists,
+> don't add features.** Invitations go out shortly, so anything printed is
+> effectively permanent.
+
+- [ ] **Custom Domain** — **blocking for printed invites.** The invite QR encodes
+      `new URL(request.url).origin`, i.e. whatever domain the admin was browsing
+      when they generated the image. Generate invites from the `.vercel.app`
+      domain and every printed card points there forever — reprinting isn't an
+      option once they're posted. Buy and connect the domain **before**
+      generating invites, then set `NEXT_PUBLIC_SITE_URL` to it.
+      _(Confirmed: `NEXT_PUBLIC_SITE_URL` is already set in Vercel production.)_
+- [~] **Email invitations via Resend** — **not in v1.** Invites are being sent by
+      hand. Possible later in a narrower form: **admin alert emails** (site
+      errors, RSVP notifications) rather than guest-facing mail.
+- [~] **Travel & Accommodations** — **not in v1.** Moved to the resale backlog
+      below; the owner's venue doesn't need it.
+
+### Resale backlog (not needed for the owner's wedding)
+> Features that only matter when handing the product to another couple.
+- [ ] **Travel & Accommodations** — configurable hotel/travel section
+- [ ] Guest-facing **email invitations** (Resend) with embedded QR codes
+- [ ] Fonts as a setting (accent colour + favicon already are)
+- [ ] Split `SettingsForm` (~1238 LOC) and `VendorManager` (~888) the way
+      `GuestManager` was — worth doing when they start to hurt, not before
+- [ ] Admin setup wizard; `admin_users.role` (owner/planner) is defined but unused

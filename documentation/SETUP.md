@@ -73,7 +73,16 @@ couple names, date, **time zone**, venue, story, schedule, and imagery. See
 1. Push the repo to GitHub and import it into Vercel. Set the **root directory** to `wedding-website`.
 2. Add the four environment variables from step 4 in **Vercel → Project → Settings → Environment Variables** (set `NEXT_PUBLIC_SITE_URL` to your production domain).
 3. Deploy. Vercel auto-detects Next.js; no extra build config is needed.
-4. *(Optional)* Add a custom domain in **Vercel → Domains** and update `NEXT_PUBLIC_SITE_URL` to match, so QR codes and invites use your real domain.
+4. **Add your custom domain before generating any printed invite.** Set it in
+   **Vercel → Domains** and point `NEXT_PUBLIC_SITE_URL` at it.
+
+> [!WARNING]
+> **Decide your domain before you print.** An invite's QR code encodes the
+> domain the admin was browsing when the image was generated
+> (`new URL(request.url).origin`). Generate invites from a `*.vercel.app`
+> address and every printed card points there permanently — you cannot recall
+> cards that are already in the post. Connect the domain first, then generate
+> one test invite and scan it with a real phone before printing the batch.
 
 ## 7. Go live
 

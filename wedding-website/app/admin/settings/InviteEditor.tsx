@@ -5,7 +5,7 @@ import type {
   TextLayer, LayerType, DateFormat, DividerStyle,
 } from '@/app/api/invite/shared';
 import {
-  DEFAULT_P1_LAYERS, DEFAULT_P2_LAYERS,
+  DEFAULT_P1_LAYERS, DEFAULT_P2_LAYERS, GROUP_GAPS,
   LAYER_TYPE_OPTIONS, DATE_FORMAT_OPTIONS,
   DIVIDER_STYLE_OPTIONS,
   TEMPLATE_VARIABLES,
@@ -292,14 +292,14 @@ export default function InviteEditor({
                       display: 'flex', flexDirection: 'column', alignItems: 'center',
                       whiteSpace: 'nowrap',
                     }}>
-                      <div style={partText(l)}>{layerCtx.guestName}</div>
+                      <div style={partText(l)}>{resolveLayerPreview(l, layerCtx)}</div>
                       {members.length > 0 && headingLayer && (
-                        <div style={{ ...partText(headingLayer), marginTop: `${PREVIEW_HEIGHT * 0.009}px` }}>
-                          and party
+                        <div style={{ ...partText(headingLayer), marginTop: `${PREVIEW_HEIGHT * GROUP_GAPS.heading}px` }}>
+                          {resolveLayerPreview(headingLayer, layerCtx)}
                         </div>
                       )}
                       {members.length > 0 && membersLayer && (
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: `${PREVIEW_HEIGHT * 0.006}px` }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: `${PREVIEW_HEIGHT * GROUP_GAPS.members}px` }}>
                           {members.map((name, i) => (
                             <div key={i} style={{ ...partText(membersLayer), marginTop: i > 0 ? `${6 * SCALE}px` : 0 }}>
                               {name}
