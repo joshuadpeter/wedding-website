@@ -44,6 +44,9 @@ export async function generateMetadata(): Promise<Metadata> {
       description: weddingDate ? `We're getting married! ${weddingDate}` : "We're getting married!",
       type: "website",
     },
+    // Without this the card renders as a thumbnail; the generated share image
+    // is 1200x630 and is meant to be shown full width.
+    twitter: { card: "summary_large_image" },
   };
 }
 
