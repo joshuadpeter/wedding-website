@@ -347,11 +347,27 @@
 > deployment.
 
 ### Blocking — do before generating any printed invite
-- [ ] **Custom domain connected**, and `NEXT_PUBLIC_SITE_URL` pointed at it.
+- [x] **Custom domain connected** (Aug 2026) — `sashwedsjosh.wedding`, registered
+      at Namecheap, DNS pointed at Vercel, certificate issued. **`www` is the
+      primary**; the apex 308-redirects to it, so the canonical origin is
+      `https://www.sashwedsjosh.wedding` and that is what `NEXT_PUBLIC_SITE_URL`
+      is set to. Verified live: HSTS, full CSP, `X-Frame-Options`, nosniff,
+      Referrer- and Permissions-Policy all present on the new host.
       The invite QR bakes in the domain it was generated from (see Scope
-      decisions). Get this right first; printed cards can't be recalled.
+      decisions), so generate invites while browsing **www**.
 - [ ] Generate **one test invite** from the final domain, scan it with a real
       phone, and confirm it opens that guest's RSVP page.
+- [ ] Generate **one test invite** from the final domain, scan it with a real
+      phone, and confirm it opens that guest's RSVP page.
+
+- [x] **Site-wide `noindex, nofollow`** (Aug 2026) — added once the real domain
+      went live. Previously only `/seating` and `/seating-chart` declared it, so
+      the homepage was indexable and its title and description named both people
+      and the wedding date. Harmless on `*.vercel.app`; not on a real `.wedding`
+      domain, where searching either name would have surfaced it.
+      `app/robots.ts` deliberately **allows** crawling: `Disallow: /` would stop
+      crawlers fetching the page at all, so they'd never read the noindex, and
+      it would also strip link previews in group chats.
 
 ### Live smoke test — recently shipped, never verified in production
 - [ ] **Bulk invite export** (ZIP + PDF) completes for a realistic guest count.
@@ -378,7 +394,8 @@
       **Accepted, not fixed.** Lighthouse throttles to slow-4G + 4× CPU, so the
       real-world delay is far smaller; the fade is a deliberate design choice;
       and the usual reasons to chase LCP (SEO ranking, bounce, conversions)
-      don't apply to a `noindex` invite-only site. _Cheap fix if ever wanted:
+      don't apply to an invite-only site nobody searches for. _Cheap fix if ever
+      wanted:
       swap the JS-gated transition for a pure CSS animation on the hero only,
       keeping scroll-reveal for sections below the fold._
 
