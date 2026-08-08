@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import Image from "next/image";
 import styles from "./page.module.css";
 import type { WeddingInfoMap } from "./page";
 import Lightbox, { type LightboxPhoto } from "./components/Lightbox";
 import GalleryCarousel from "./components/GalleryCarousel";
 import { safeHttpsUrl, safeMapEmbedUrl } from "@/lib/safe-url";
-import { zonedWallClockToUtc } from "@/lib/timezones";
 import { buildGoogleCalendarUrl } from "@/lib/calendar-event";
+import { getWeddingDate, getWeddingTimeRemaining } from "@/lib/wedding-countdown";
+import { DEFAULT_TIMEZONE } from "@/lib/timezones";
 
 /* ── Intersection Observer Hook ──────────────────────────── */
 function useRevealOnScroll() {
@@ -49,22 +50,6 @@ function parseEventData(content: string | undefined, defaults: { time: string; d
     // Legacy: content was a plain string like "4:00 PM"
     return { time: content, description: defaults.description };
   }
-}
-
-/* ── Countdown Logic ─────────────────────────────────────── */
-function getTimeRemaining(targetDate: Date) {
-  const now = new Date();
-  const diff = targetDate.getTime() - now.getTime();
-
-  if (diff <= 0) return { days: 0, hours: 0, minutes: 0, seconds: 0, complete: true };
-
-  return {
-    days: Math.floor(diff / (1000 * 60 * 60 * 24)),
-    hours: Math.floor((diff / (1000 * 60 * 60)) % 24),
-    minutes: Math.floor((diff / (1000 * 60)) % 60),
-    seconds: Math.floor((diff / 1000) % 60),
-    complete: false,
-  };
 }
 
 /* ── Main Page Component ─────────────────────────────────── */
@@ -136,20 +121,13 @@ export default function LandingClient({
   // ── Parse a countdown target date ─────────────────────────
   // Anchor midnight-on-the-wedding-day to the couple's configured time zone, so the
   // countdown reads identically for every guest regardless of where they (or the
-  // server) are. Falls back to the original site's −04:00 zone when unset.
-  const weddingTimezone = infoData.wedding_timezone?.content || "America/Port_of_Spain";
-  const WEDDING_DATE = (() => {
-    try {
-      const parsed = new Date(weddingDateStr);
-      if (!isNaN(parsed.getTime())) {
-        return zonedWallClockToUtc(
-          parsed.getUTCFullYear(), parsed.getUTCMonth() + 1, parsed.getUTCDate(),
-          0, 0, weddingTimezone
-        );
-      }
-    } catch { /* fallback */ }
-    return zonedWallClockToUtc(2026, 10, 10, 0, 0, weddingTimezone);
-  })();
+  // server) are. Falls back to the shared default when unset — both consumers
+  // below revalidate it, so an unrecognised zone can't reach the date maths.
+  const weddingTimezone = infoData.wedding_timezone?.content || DEFAULT_TIMEZONE;
+  const WEDDING_DATE = useMemo(
+    () => getWeddingDate(weddingDateStr, weddingTimezone),
+    [weddingDateStr, weddingTimezone],
+  );
 
   // Desktop fallback target for "Add to Calendar" (see the button below).
   const googleCalendarUrl = buildGoogleCalendarUrl({
@@ -164,7 +142,7 @@ export default function LandingClient({
 
 
   // ── State & hooks ─────────────────────────────────────────
-  const [time, setTime] = useState(getTimeRemaining(WEDDING_DATE));
+  const [time, setTime] = useState(() => getWeddingTimeRemaining(WEDDING_DATE));
   const [heroRef, heroVisible] = useRevealOnScroll();
   const [storyRef, storyVisible] = useRevealOnScroll();
   const [detailsRef, detailsVisible] = useRevealOnScroll();
@@ -224,7 +202,7 @@ export default function LandingClient({
   }, []);
 
   useEffect(() => {
-    const timer = setInterval(() => setTime(getTimeRemaining(WEDDING_DATE)), 1000);
+    const timer = setInterval(() => setTime(getWeddingTimeRemaining(WEDDING_DATE)), 1000);
     return () => clearInterval(timer);
   }, [WEDDING_DATE]);
 
