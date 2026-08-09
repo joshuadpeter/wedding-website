@@ -629,7 +629,7 @@ export default function GuestManager({
                   </td>
                   <td className={styles.tagCell}>
                     {guest.tag
-                      ? <span className={styles.tagBadge}>{guest.tag}</span>
+                      ? <span className={styles.tagBadge} title={guest.tag}>{guest.tag}</span>
                       : <span className={styles.openedNever}>—</span>}
                   </td>
                   <td style={{ textAlign: 'center' }}>

@@ -1282,6 +1282,20 @@
 /* The tag badge used to sit inline after the guest's name, where it needed a
    left margin to separate it. In its own column that margin pushes it off
    alignment with the header. */
+.tagCell {
+  white-space: nowrap;
+}
+
+/* A pill has to stay on one line. Wrapped, the 9999px radius turns it into a
+   blob two or three lines tall and blows out the row height — "Groom's Party"
+   was enough to trigger it. The cell keeps its own width, and anything genuinely
+   long is truncated with the full value on the title attribute rather than
+   forcing the whole table sideways. */
 .tagCell .tagBadge {
   margin-left: 0;
+  max-width: 11rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
 }
