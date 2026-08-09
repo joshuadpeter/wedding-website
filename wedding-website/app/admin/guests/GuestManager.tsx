@@ -564,6 +564,7 @@ export default function GuestManager({
               <SortableHeader label="Party" sortKey="party" sort={sort} onSort={toggleSort} />
               <SortableHeader label="Ceremony" sortKey="ceremony" sort={sort} onSort={toggleSort} />
               <SortableHeader label="Status" sortKey="status" sort={sort} onSort={toggleSort} />
+              <SortableHeader label="Tag" sortKey="tag" sort={sort} onSort={toggleSort} />
               <SortableHeader label="Opened" sortKey="opened" sort={sort} onSort={toggleSort} align="center" />
               {!compactView && <SortableHeader label="RSVP&apos;d At" sortKey="responded" sort={sort} onSort={toggleSort} />}
               {!compactView && <SortableHeader label="RSVP By" sortKey="expires" sort={sort} onSort={toggleSort} />}
@@ -600,7 +601,6 @@ export default function GuestManager({
                   <td>
                     <div className={styles.guestName}>
                       {guest.first_name} {guest.last_name}
-                      {guest.tag && <span className={styles.tagBadge}>{guest.tag}</span>}
                     </div>
                     <div className={styles.guestEmail}>{guest.email || 'No email provided'}</div>
                     {attendingSummary(guest) && (
@@ -626,6 +626,11 @@ export default function GuestManager({
                     <span className={`${styles.statusBadge} ${styles['status' + guest.rsvp_status]}`}>
                       {guest.rsvp_status}
                     </span>
+                  </td>
+                  <td className={styles.tagCell}>
+                    {guest.tag
+                      ? <span className={styles.tagBadge}>{guest.tag}</span>
+                      : <span className={styles.openedNever}>—</span>}
                   </td>
                   <td style={{ textAlign: 'center' }}>
                     {guest.access_count ? (
@@ -710,7 +715,7 @@ export default function GuestManager({
             })}
             {filteredGuests.length === 0 && (
               <tr>
-                <td colSpan={compactView ? 8 : 10} className={styles.emptyState}>
+                <td colSpan={compactView ? 9 : 11} className={styles.emptyState}>
                   {hasActiveFilters
                     ? 'No guests match your filters.'
                     : 'No guests added yet. Click "Add Guest" to start.'}
