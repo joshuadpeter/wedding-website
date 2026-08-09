@@ -4,7 +4,7 @@ import { sortGuests, nextSort, type SortKey } from '@/lib/guest-sort';
 const guest = (over: Partial<Record<string, unknown>> = {}) => ({
   first_name: 'Alex', last_name: 'Smith', party_size: 1,
   rsvp_status: 'pending', ceremony_invited: true, attending_ceremony: null,
-  access_count: 0, rsvp_responded_at: null, token_expires_at: null,
+  access_count: 0, rsvp_responded_at: null, token_expires_at: null, tag: null,
   ...over,
 }) as any;
 
@@ -43,6 +43,38 @@ describe('sortGuests', () => {
       guest({ first_name: 'ReceptionOnly', ceremony_invited: true, attending_ceremony: false }),
     ];
     expect(order(list, 'ceremony')).toEqual(['NotInvited', 'ReceptionOnly', 'Attending']);
+  });
+
+  it('sorts by tag alphabetically, ignoring case', () => {
+    const list = [
+      guest({ first_name: 'Work', tag: 'work' }),
+      guest({ first_name: 'Family', tag: 'Family' }),
+      guest({ first_name: 'Friend', tag: 'Friend' }),
+    ];
+    expect(order(list, 'tag')).toEqual(['Family', 'Friend', 'Work']);
+    expect(order(list, 'tag', 'desc')).toEqual(['Work', 'Friend', 'Family']);
+  });
+
+  it('sinks untagged guests to the bottom either way', () => {
+    // Blank and null are both "no tag" — they shouldn't form their own group
+    // at the top when the sort is reversed.
+    const list = [
+      guest({ first_name: 'Untagged', tag: null }),
+      guest({ first_name: 'Work', tag: 'Work' }),
+      guest({ first_name: 'Blank', tag: '   ' }),
+      guest({ first_name: 'Family', tag: 'Family' }),
+    ];
+    expect(order(list, 'tag')).toEqual(['Family', 'Work', 'Blank', 'Untagged']);
+    expect(order(list, 'tag', 'desc')).toEqual(['Work', 'Family', 'Blank', 'Untagged']);
+  });
+
+  it('groups a shared tag and orders within it by name', () => {
+    const list = [
+      guest({ first_name: 'Zoe', tag: 'Family' }),
+      guest({ first_name: 'Adam', tag: 'Family' }),
+      guest({ first_name: 'Mia', tag: 'Work' }),
+    ];
+    expect(order(list, 'tag')).toEqual(['Adam', 'Zoe', 'Mia']);
   });
 
   it('sorts by invite opens, treating a null count as never opened', () => {

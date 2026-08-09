@@ -3,11 +3,12 @@ import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
 
 /**
- * The guest-list filter controls.
+ * The guest-list filter and sort controls.
  *
- * Unit tests cover the matching rules; this covers the *wiring* — that each
- * control is bound to the filter it claims to be. A mis-bound select (ceremony
- * driving the printed filter, say) would satisfy every other test in the suite.
+ * Unit tests cover the matching and ordering rules; this covers the *wiring* —
+ * that each control is bound to what it claims to be. A mis-bound select
+ * (ceremony driving the printed filter, say) or a header wired to the wrong
+ * sort key would satisfy every other test in the suite.
  *
  * Local stack only (see tests/e2e/README.md).
  */
@@ -118,4 +119,41 @@ test('select-all acts on the filtered rows only, not the whole list', async ({ p
 
   await page.locator('thead input[type="checkbox"]').check();
   await expect(page.getByText(/1 guest selected/i)).toBeVisible();
+});
+
+/** Fixture surnames in the order they appear on screen. */
+async function visibleOrder(page: import('@playwright/test').Page) {
+  const rows = await page.locator('tbody tr', { hasText: RUN }).allInnerTexts();
+  return rows.map(t => {
+    const m = t.match(/(Alpha|Bravo|Charlie)/);
+    return m ? m[1] : '?';
+  });
+}
+
+test('clicking a header sorts by that column, and cycles back off', async ({ page }) => {
+  await page.getByPlaceholder(/search by name or email/i).fill(RUN);
+  await expect(page.locator('tbody tr', { hasText: RUN })).toHaveCount(3);
+
+  const original = await visibleOrder(page);
+
+  const nameHeader = page.getByRole('button', { name: /^Name/ });
+  await nameHeader.click();
+  expect(await visibleOrder(page)).toEqual(['Alpha', 'Bravo', 'Charlie']);
+
+  await nameHeader.click();
+  expect(await visibleOrder(page)).toEqual(['Charlie', 'Bravo', 'Alpha']);
+
+  // Third click clears the sort rather than cycling back to ascending.
+  await nameHeader.click();
+  expect(await visibleOrder(page)).toEqual(original);
+});
+
+test('the Tag header sorts by tag, not by some neighbouring column', async ({ page }) => {
+  // Alpha and Charlie share TagA; Bravo is TagB. If this header were wired to
+  // the wrong key the grouping would break, which no unit test would notice.
+  await page.getByPlaceholder(/search by name or email/i).fill(RUN);
+  await page.getByRole('button', { name: /^Tag/ }).click();
+
+  expect(await visibleOrder(page)).toEqual(['Alpha', 'Charlie', 'Bravo']);
+  await expect(page.locator('th[aria-sort="ascending"]')).toHaveCount(1);
 });

@@ -1278,3 +1278,10 @@
 .openedNever {
   color: #9ca3af;
 }
+
+/* The tag badge used to sit inline after the guest's name, where it needed a
+   left margin to separate it. In its own column that margin pushes it off
+   alignment with the header. */
+.tagCell .tagBadge {
+  margin-left: 0;
+}

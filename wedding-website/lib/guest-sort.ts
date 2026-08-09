@@ -3,7 +3,7 @@ import type { Database } from '@/lib/database.types';
 type GuestRow = Database['public']['Tables']['guests']['Row'];
 
 export type SortKey =
-  | 'name' | 'party' | 'ceremony' | 'status' | 'opened' | 'responded' | 'expires';
+  | 'name' | 'party' | 'ceremony' | 'status' | 'tag' | 'opened' | 'responded' | 'expires';
 
 export type SortDirection = 'asc' | 'desc';
 
@@ -16,7 +16,7 @@ type SortableGuest = Pick<
   GuestRow,
   | 'first_name' | 'last_name' | 'party_size' | 'rsvp_status'
   | 'ceremony_invited' | 'attending_ceremony' | 'access_count'
-  | 'rsvp_responded_at' | 'token_expires_at'
+  | 'rsvp_responded_at' | 'token_expires_at' | 'tag'
 >;
 
 /**
@@ -39,6 +39,10 @@ function sortValue(guest: SortableGuest, key: SortKey): string | number | null {
       return guest.attending_ceremony === false ? 1 : 2;
     case 'status':
       return guest.rsvp_status;
+    // Untagged guests are blank cells, so they sink rather than forming a
+    // group of their own at the top.
+    case 'tag':
+      return guest.tag?.trim().toLowerCase() || null;
     case 'opened':
       return guest.access_count ?? 0;
     case 'responded':
@@ -63,16 +67,20 @@ export function sortGuests<T extends SortableGuest>(guests: T[], sort: GuestSort
     const av = sortValue(a, sort.key);
     const bv = sortValue(b, sort.key);
 
-    if (av === null || bv === null) {
-      if (av === bv) return 0;
-      return av === null ? 1 : -1;
+    // Missing values sink in both directions rather than flipping to the top
+    // on a reverse sort, which is what people expect of a blank cell.
+    if (av === null && bv !== null) return 1;
+    if (bv === null && av !== null) return -1;
+
+    if (av !== null && bv !== null) {
+      if (av < bv) return -dir;
+      if (av > bv) return dir;
     }
 
-    if (av < bv) return -dir;
-    if (av > bv) return dir;
-
-    // Equal on the sorted column — fall back to name so the order doesn't
-    // shuffle between renders when the data reloads.
+    // Equal on the sorted column, or both blank — fall back to name so the
+    // order doesn't shuffle between renders when the data reloads. This applies
+    // inside the blank group too, so untagged guests are alphabetical rather
+    // than in whatever order the query happened to return them.
     const an = sortValue(a, 'name') as string;
     const bn = sortValue(b, 'name') as string;
     return an < bn ? -1 : an > bn ? 1 : 0;
