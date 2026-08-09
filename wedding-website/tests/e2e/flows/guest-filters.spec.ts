@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 
 /**
  * The guest-list filter and sort controls.
@@ -185,4 +186,50 @@ test('a long tag stays on one line instead of ballooning the row', async ({ page
   } finally {
     await db.from('guests').delete().eq('last_name', `Tagged${RUN}`);
   }
+});
+
+test('the ZIP holds one combined image per guest, split by tag', async ({ page }) => {
+  // The whole point of the change: guests forward one image, not two. A
+  // composite that silently fell back to a single page would still produce a
+  // valid-looking PNG, so the width is asserted, not just the file count.
+  await page.getByPlaceholder(/search by name or email/i).fill(RUN);
+  await page.locator('thead input[type="checkbox"]').check();
+
+  const download = await Promise.race([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: /ZIP Selected/i }).click().then(() => page.waitForEvent('download')),
+  ]);
+
+  // Named for the tag it holds, not a single catch-all archive.
+  expect(download.suggestedFilename()).toMatch(/^invites_TagA/);
+
+  const JSZip = (await import('jszip')).default;
+  const zip = await JSZip.loadAsync(await readFile((await download.path())!));
+  const names = Object.keys(zip.files);
+
+  // Two fixtures carry TagA; one file each, not one per page.
+  expect(names).toHaveLength(2);
+  expect(names.every(n => !/_p[12]\.png$/.test(n))).toBe(true);
+
+  // PNG dimensions live in the IHDR chunk at a fixed offset.
+  const sizeOf = async (match: RegExp) => {
+    const name = names.find(n => match.test(n));
+    expect(name, `expected an entry matching ${match}`).toBeTruthy();
+    const bytes = await zip.file(name!)!.async('nodebuffer');
+    return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+  };
+
+  // Alpha is a digital invite (1080x1920 per page).
+  expect(await sizeOf(/Alpha/)).toEqual({
+    width: 1080 * 2 + Math.round(1080 * 0.02),
+    height: 1920,
+  });
+
+  // Charlie is flagged printed_invite, so their pages render at 1500x2100 —
+  // and are combined just the same. The print-ready PDF is the path that stays
+  // as separate pages, not this one.
+  expect(await sizeOf(/Charlie/)).toEqual({
+    width: 1500 * 2 + Math.round(1500 * 0.02),
+    height: 2100,
+  });
 });
