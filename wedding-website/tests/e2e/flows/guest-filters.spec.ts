@@ -157,3 +157,32 @@ test('the Tag header sorts by tag, not by some neighbouring column', async ({ pa
   expect(await visibleOrder(page)).toEqual(['Alpha', 'Charlie', 'Bravo']);
   await expect(page.locator('th[aria-sort="ascending"]')).toHaveCount(1);
 });
+
+test('a long tag stays on one line instead of ballooning the row', async ({ page }) => {
+  // A pill with a 9999px radius turns into a multi-line blob when its text
+  // wraps, and drags the row height with it. "Groom's Party" was enough.
+  const longTag = `Bridesmaids and Groomsmen ${RUN}`;
+  await db.from('guests').insert({
+    invite_token: randomUUID(),
+    first_name: 'Long', last_name: `Tagged${RUN}`,
+    party_size: 1, rsvp_status: 'pending',
+    ceremony_invited: true, printed_invite: false, tag: longTag, is_active: true,
+  });
+  try {
+    await page.reload();
+    await page.getByPlaceholder(/search by name or email/i).fill(`Tagged${RUN}`);
+
+    const badge = page.locator('tbody tr td span', { hasText: 'Bridesmaids' }).first();
+    await expect(badge).toBeVisible();
+
+    // One line of this badge is ~16px; two would be nearer 30.
+    const box = await badge.boundingBox();
+    expect(box!.height).toBeLessThan(24);
+
+    // Truncated rather than pushing the table sideways, with the full value
+    // still reachable.
+    await expect(badge).toHaveAttribute('title', longTag);
+  } finally {
+    await db.from('guests').delete().eq('last_name', `Tagged${RUN}`);
+  }
+});
