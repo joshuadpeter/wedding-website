@@ -6,6 +6,7 @@ import { assignSeat, unassignSeat } from '../seating/actions';
 import { validateGuestImport, toImportPayload, buildImportTemplateCsv, type ImportValidation } from '@/lib/guest-import';
 import { buildGuestExportRows } from '@/lib/guest-export';
 import { downloadTextFile, downloadBlob } from '@/lib/browser-download';
+import { combineInvitePages, groupGuestsForZip, uniqueFileName } from '@/lib/invite-export';
 import { useGuestFilters } from './hooks/useGuestFilters';
 import { useGuestSort } from './hooks/useGuestSort';
 import { useBulkSelection } from './hooks/useBulkSelection';
@@ -277,28 +278,65 @@ export default function GuestManager({
 
   // Phase 4b: Selection helpers
 
-  // Phase 4c: ZIP download (operates on subset or all guests)
+  /** Fetches a guest's two invite pages and joins them into one image. */
+  const fetchCombinedInvite = async (guest: GuestWithMembers, canvas: HTMLCanvasElement) => {
+    const pages = await Promise.all([1, 2].map(async pg => {
+      const res = await fetch(`/api/invite/${guest.invite_token}/p${pg}`);
+      if (!res.ok) throw new Error(`page ${pg} returned ${res.status}`);
+      return res.blob();
+    }));
+    return combineInvitePages(pages, canvas);
+  };
+
+  // Phase 4c: ZIP download — one combined image per guest, one archive per tag.
   const handleZipDownload = async (subset?: GuestWithMembers[]) => {
     const targets = subset || guests;
     if (targets.length === 0) return;
     setZipProgress('Preparing…');
     try {
       const JSZip = (await import('jszip')).default;
-      const zip = new JSZip();
-      for (let i = 0; i < targets.length; i++) {
-        const guest = targets[i];
-        setZipProgress(`${i + 1}/${targets.length}: ${guest.first_name}…`);
-        for (const pg of [1, 2]) {
-          const res = await fetch(`/api/invite/${guest.invite_token}/p${pg}`);
-          if (!res.ok) continue;
-          const blob = await res.blob();
-          zip.file(`${guest.last_name}_${guest.first_name}_p${pg}.png`, blob);
+      const groups = groupGuestsForZip(targets);
+      const stamp = new Date().toISOString().slice(0, 10);
+      // One canvas for the whole run — 180 guests is a lot of discarded canvases.
+      const canvas = document.createElement('canvas');
+      const failed: string[] = [];
+      let done = 0;
+
+      for (const group of groups) {
+        const zip = new JSZip();
+        const used = new Set<string>();
+
+        for (const guest of group.guests) {
+          done++;
+          setZipProgress(`${done}/${targets.length} · ${group.label}: ${guest.first_name}…`);
+          try {
+            const combined = await fetchCombinedInvite(guest, canvas);
+            const base = uniqueFileName(`${guest.last_name}_${guest.first_name}`, used);
+            zip.file(`${base}.png`, combined);
+          } catch {
+            // Record rather than skip silently — at this volume a missing guest
+            // is invisible unless we say so.
+            failed.push(`${guest.first_name} ${guest.last_name}`);
+          }
         }
+
+        setZipProgress(`Building ${group.label}…`);
+        // PNGs are already deflated; re-compressing costs CPU and memory for
+        // no meaningful saving.
+        const content = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+        downloadBlob(content, `invites_${group.label}_${stamp}.zip`);
+        // Browsers throttle back-to-back downloads, and Chrome asks permission
+        // for more than one — give each a moment to start.
+        if (groups.length > 1) await new Promise(r => setTimeout(r, 800));
       }
-      setZipProgress('Building ZIP…');
-      const content = await zip.generateAsync({ type: 'blob' });
-      downloadBlob(content, `invites_${new Date().toISOString().slice(0, 10)}.zip`);
+
       setZipProgress(null);
+      if (failed.length > 0) {
+        alert(
+          `${groups.length} archive(s) downloaded, but ${failed.length} invite(s) could not be generated:\n\n` +
+          `${failed.join('\n')}\n\nTry those guests again individually.`,
+        );
+      }
     } catch (err: any) {
       alert(`ZIP download failed: ${err.message}`);
       setZipProgress(null);
@@ -1001,19 +1039,22 @@ export default function GuestManager({
                   onClick={async () => {
                     setInviteDownloading(true);
                     try {
-                      for (const pg of [1, 2]) {
-                        const res = await fetch(`/api/invite/${selectedGuestForInvite.invite_token}/p${pg}`);
-                        if (!res.ok) throw new Error(`Server returned ${res.status}`);
-                        const blob = await res.blob();
-                        downloadBlob(blob, `${selectedGuestForInvite.last_name}_invite_p${pg}.png`);
-                      }
+                      // The single-guest version of the ZIP: one image to send.
+                      const combined = await fetchCombinedInvite(
+                        selectedGuestForInvite,
+                        document.createElement('canvas'),
+                      );
+                      downloadBlob(
+                        combined,
+                        `${selectedGuestForInvite.last_name}_${selectedGuestForInvite.first_name}_invite.png`,
+                      );
                     } catch (err: any) {
                       alert(`Download failed: ${err.message}`);
                     }
                     setInviteDownloading(false);
                   }}
                 >
-                  {inviteDownloading ? 'Downloading…' : 'Download Both Pages'}
+                  {inviteDownloading ? 'Downloading…' : 'Download Combined'}
                 </button>
               </div>
             </div>
