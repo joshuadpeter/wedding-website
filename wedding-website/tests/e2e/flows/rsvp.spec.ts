@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, devices } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
 
@@ -215,6 +215,33 @@ test('a guest can correct a name they entered, but not one the couple entered', 
       { first_name: 'Ada', added_by_guest: false },    // untouched
       { first_name: 'Grace', added_by_guest: true },   // corrected
     ]);
+  } finally {
+    await cleanup(id);
+  }
+});
+
+test('every text field a guest can tap is at least 16px on a phone', async ({ browser }) => {
+  // iOS Safari zooms the page in when a focused input's text is under 16px and
+  // never zooms back out, leaving the guest scrolled sideways mid-form. Checked
+  // in landscape too: it is wider than the mobile breakpoint, so a viewport-
+  // keyed rule silently misses it.
+  const { token, id } = await seedGuest({ partySize: 2 });
+  try {
+    for (const device of [devices['iPhone 13'], devices['iPhone 13 landscape']]) {
+      const ctx = await browser.newContext(device);
+      const p = await ctx.newPage();
+      await p.goto(`/rsvp/${token}`);
+      await p.locator('label[for="attending-yes"]').click();
+      await p.locator('label[for="member-0-yes"]').click();   // reveals the name fields
+
+      const sizes = await p.locator('input[type="text"], textarea').evaluateAll(els =>
+        els.map(e => parseFloat(getComputedStyle(e).fontSize)),
+      );
+      expect(sizes.length).toBeGreaterThan(0);
+      for (const size of sizes) expect(size).toBeGreaterThanOrEqual(16);
+
+      await ctx.close();
+    }
   } finally {
     await cleanup(id);
   }

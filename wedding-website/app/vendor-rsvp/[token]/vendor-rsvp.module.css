@@ -247,3 +247,17 @@
     font-size: 1.5rem;
   }
 }
+
+/* Same iOS zoom trap as the guest RSVP form: Safari zooms in on a focused
+   input whose text is under 16px and does not zoom back out. The default here
+   is 0.9375rem (15px), just under the line.
+
+   max() rather than a flat 16px because --vf-body-size is admin-configurable —
+   a couple who picked larger body text keeps it, and only the too-small end is
+   corrected. Keyed on the pointer so a phone in landscape is covered too. */
+@media (hover: none) and (pointer: coarse) {
+  .inputGroup input,
+  .inputGroup textarea {
+    font-size: max(16px, var(--vf-body-size, 0.9375rem));
+  }
+}
