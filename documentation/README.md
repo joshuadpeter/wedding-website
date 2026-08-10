@@ -13,6 +13,7 @@ to — another couple without touching code.
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Tech stack, project structure, data model, and the main request flows (guest RSVP, vendor RSVP, invite generation, admin). |
 | [CONFIGURATION.md](CONFIGURATION.md) | Every configurable setting, what it controls, and where to edit it in the admin panel. |
 | [SEATING.md](SEATING.md) | The seating chart: the drag-and-drop admin board, per-person assignments, RSVP flags, guest-management/CSV integration, and the public venue seat finder. |
+| [BACKUP.md](BACKUP.md) | Backing up and restoring the database. The free tier has no automatic backups, so this is the whole safety net — includes the `--schema public` trap that silently produces an empty dump. |
 | [SECURITY.md](SECURITY.md) | The security model — auth, Row Level Security, the service-role boundary, tokens, rate limiting, CSP — and the hardening work that has been done. |
 | [REBRANDING.md](REBRANDING.md) | Handing the site to a new couple: what to change, what stays automatic, and the go-live checklist. |
 

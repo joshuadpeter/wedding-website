@@ -306,7 +306,7 @@
 - [x] RSVP with foreign `member.id` → rejected (IDOR) — `tests/integration/rsvp-action.test.ts`, **mutation-checked** (removing the `guest_id` scoping makes it fail)
 - [x] RSVP exceeding `party_size` → capped at `party_size`, and member rows bounded by the free allowance across repeat submissions
 
-### Tier 2c — Feature E2E (Playwright) ✅ (31 tests)
+### Tier 2c — Feature E2E (Playwright) ✅ (51 tests)
 - [x] Guest RSVP accept/decline → confirmation + persisted status, count and timestamp; decline cascades to party members
 - [x] Expired token: **both** branches asserted — a never-responded guest now gets a decline option (was stuck at pending); an already-responded guest can switch to declined but not re-accept
 - [x] Vendor RSVP submit → values persisted (`staff_attending`, `meals_needed`, `arrival_time`, `rsvp_responded`) _(run-sheet render still to assert)_
@@ -342,7 +342,7 @@
 ## Phase 10: v1 Launch (Pre-Invite) 🔲
 
 > Everything here is **verification against the live site**, not new work. The
-> automated suite (108 unit/integration + 38 E2E) covers behaviour, but several
+> automated suite (179 unit/integration + 51 E2E) covers behaviour, but several
 > features shipped in quick succession and have never been exercised on the real
 > deployment.
 
@@ -368,15 +368,20 @@
       crawlers fetching the page at all, so they'd never read the noindex, and
       it would also strip link previews in group chats.
 
-### Live smoke test — recently shipped, never verified in production
-- [ ] **Bulk invite export** (ZIP + PDF) completes for a realistic guest count.
-      Rate limiting went live recently and briefly broke this; admins are now
-      exempt, but it's worth one real run.
-- [ ] **Guest recognition**: open a guest's `?t=` link — the token should vanish
-      from the address bar, and the site still recognise them on a later visit.
+### Live smoke test — recently shipped, verified against production
+> Verified Aug 2026, with the full guest list loaded.
+- [x] **Full guest list uploaded** to production.
+- [x] **Bulk invite export** completes at full scale (~180 guests). Rate limiting
+      had briefly broken this; admins are exempt, and one real run confirms it.
+- [x] **Combined invite images load the site from WhatsApp** — the whole point of
+      the per-tag ZIP change.
+- [x] **Guest recognition**: the `?t=` token disappears from the address bar and
+      the site still recognises the guest afterwards.
+- [x] **`added_by_guest`** works against production — a guest can name their own
+      plus-one and come back to correct it, and cannot touch a couple-named member.
+- [x] **Add to Calendar** — opens Google Calendar with the right date.
 - [ ] **Declined guest**: after declining, the event/schedule/venue sections
       should disappear while the public page still works.
-- [ ] **Add to Calendar** on a phone — opens Google Calendar with the right date.
 - [ ] Normal browsing doesn't trip the rate limits.
 - [ ] **Seating**: assign a few guests, print the chart, scan the venue QR.
 
@@ -399,16 +404,79 @@
       keeping scroll-reveal for sections below the fold._
 
 ### Operational
-- [ ] ⏳ **Supabase backup — owner-triggered, and now due.** The couple decides
-      when to take it; do not run backups or exports against production without
-      being asked.
-      The point of no return is the first real RSVP: from then on the guest list
-      holds data that exists nowhere else. The last blocker cleared in Aug 2026,
-      so invites are going out and that point is imminent — take one now, and
-      again periodically as responses come in.
-      _Free tier has no automatic PITR — a manual export from the dashboard, or
-      `pg_dump` against the connection string, is the whole safety net._
-- [ ] Re-run `supabase/verify.sql` against production (expect 19/19)
+- [x] **Supabase backup taken** (10 Aug 2026, on request) — `~/wedding-backups/`,
+      verified as **105 guest parties, 46 party members, 5 seating tables, 18 seat
+      assignments, 21 settings rows**. Procedure written up in
+      [documentation/BACKUP.md](../documentation/BACKUP.md).
+      ⚠️ **`supabase db dump --data-only` excludes the `public` schema by
+      default.** The first attempt reported success and wrote a plausible 110 KB
+      file containing only the `auth` schema and not one guest row. `--schema
+      public` is required, and the row counts must be checked — a backup that
+      silently holds nothing is worse than none.
+      _Still owner-triggered: do not run backups against production unasked.
+      Take another once most RSVPs are in._
+- [x] Re-run `supabase/verify.sql` against production — **19/19 passed** (Aug 2026),
+      including the `added_by_guest` column added the same week.
+
+---
+
+## Phase 11: Post-Invite Fixes (Aug 2026) ✅
+
+> Everything below shipped *after* invites went out, mostly from watching real
+> guests use the site. PRs #23–#33.
+
+### The RSVP undercount — the one that mattered
+- [x] **Party members are answered Yes/No individually** (#29). Checkboxes
+      defaulted to unticked, nothing stopped a submit with none ticked, and the
+      server then recorded `attending_count = 1`. A family of four could accept
+      and be catered for as one, silently, on both sides. "Unanswered" is now a
+      real state that blocks submission, all-No asks "is it just you?", and the
+      confirmation screen states the headcount back.
+      _Every RSVP test in the suite was a solo guest — which is why it survived._
+- [x] **A guest can correct a name they entered** (#29). Their own plus-one came
+      back on a later visit looking exactly like someone the couple had named, so
+      the typo was uncorrectable. Letting them edit *everyone* would let a token
+      holder rename people the couple entered, so `guest_members.added_by_guest`
+      records who typed it — **checked server-side against the database, never
+      the payload**. Migration is schema.sql section 14.
+
+### Invites
+- [x] **Custom text overrides were silently ignored** (#23) — the guest-name
+      group was drawn by hand and never called `resolveLayerContent`. The editor
+      preview had the same hardcoding, so it agreed with the wrong output.
+- [x] Party heading is now **"&"**; page 1 name rules rewritten — full name plus
+      "+N", with a married couple ("John & Jane Smith") the one exception (#23)
+- [x] **ZIP exports one combined side-by-side image per guest, split by tag**
+      (#33). Two images were awkward to forward on WhatsApp. Measured: the
+      combined sheet is 4.89 MB against 6.18 MB for two separate pages — 21%
+      *smaller*, since one shared background compresses better than the same
+      pixels split in two. 180 guests is still ~0.86 GB, hence the per-tag split,
+      with any group over 30 splitting into numbered parts.
+      _Also fixed two silent failures: a failed page fetch dropped a guest from
+      the archive with no indication, and two guests sharing a name overwrote
+      each other inside the ZIP._
+
+### Site
+- [x] **Site-wide `noindex`** once the real domain went live (#25). `robots.txt`
+      deliberately **allows** crawling — `Disallow: /` would stop crawlers ever
+      reading the noindex, and would strip link previews in group chats.
+- [x] **og:image share card** (#26), mirroring the homepage hero
+- [x] **iOS zoom on input focus** (#30) — the party-member name fields sat at
+      ~13px, under Safari's 16px threshold. Re-keyed on `pointer: coarse` rather
+      than a width, since a phone in landscape is wider than the old breakpoint
+      and still zoomed. The vendor form had the same bug at 15px.
+- [x] **Countdown extracted and tested** (#27, adapted from a collaborator's
+      branch) — the date was rebuilt every render, so the 1-second interval was
+      torn down and recreated on every tick.
+
+### Guest management
+- [x] **Sortable columns** — name, party, ceremony, status, tag, opened, dates
+      (#29, #31). Blank cells sink in both directions; sorting is applied after
+      filtering, so it can never change what a bulk action touches.
+- [x] **"Opened" column** surfaces `access_count` (#29) — it was incremented on
+      every RSVP page load and read by nothing. Answers "who has seen their
+      invite but not replied?"
+- [x] Tag moved to its own sortable column, kept to one line (#31, #32)
 
 ---
 
