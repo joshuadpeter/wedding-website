@@ -1,10 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { sortGuests, nextSort, type SortKey } from '@/lib/guest-sort';
+import { sortGuests, nextSort, parseStoredSort, SORT_KEYS, type SortKey } from '@/lib/guest-sort';
 
 const guest = (over: Partial<Record<string, unknown>> = {}) => ({
   first_name: 'Alex', last_name: 'Smith', party_size: 1,
   rsvp_status: 'pending', ceremony_invited: true, attending_ceremony: null,
   access_count: 0, rsvp_responded_at: null, token_expires_at: null, tag: null,
+  invite_sent_at: null,
   ...over,
 }) as any;
 
@@ -86,6 +87,16 @@ describe('sortGuests', () => {
     expect(order(list, 'opened')).toEqual(['Null', 'Once', 'Twice']);
   });
 
+  it('sorts by when the invite was sent, unsent last in both directions', () => {
+    const list = [
+      guest({ first_name: 'Unsent', invite_sent_at: null }),
+      guest({ first_name: 'Later', invite_sent_at: '2026-08-09T00:00:00Z' }),
+      guest({ first_name: 'Earlier', invite_sent_at: '2026-08-01T00:00:00Z' }),
+    ];
+    expect(order(list, 'sent')).toEqual(['Earlier', 'Later', 'Unsent']);
+    expect(order(list, 'sent', 'desc')).toEqual(['Later', 'Earlier', 'Unsent']);
+  });
+
   it('sorts dates chronologically', () => {
     const list = [
       guest({ first_name: 'Later', rsvp_responded_at: '2026-03-02T00:00:00Z' }),
@@ -129,5 +140,48 @@ describe('nextSort', () => {
     const desc = nextSort(asc, 'name')!;
     expect(desc).toEqual({ key: 'name', direction: 'desc' });
     expect(nextSort(desc, 'name')).toBeNull();
+  });
+});
+
+describe('parseStoredSort', () => {
+  it('restores a valid saved sort', () => {
+    expect(parseStoredSort('{"key":"tag","direction":"desc"}'))
+      .toEqual({ key: 'tag', direction: 'desc' });
+  });
+
+  it('returns null when nothing is stored', () => {
+    expect(parseStoredSort(null)).toBeNull();
+    expect(parseStoredSort('')).toBeNull();
+  });
+
+  it('rejects a key that no longer exists', () => {
+    // The real risk: columns have been added twice already, and a browser can
+    // hold a retired key indefinitely. Sorting by nothing, silently, would be
+    // far worse than falling back to unsorted.
+    expect(parseStoredSort('{"key":"printed","direction":"asc"}')).toBeNull();
+  });
+
+  it('rejects a bad direction', () => {
+    expect(parseStoredSort('{"key":"name","direction":"sideways"}')).toBeNull();
+  });
+
+  it('survives malformed or hostile storage without throwing', () => {
+    for (const raw of ['not json', '[]', 'null', '{"key":null}', '"name"', '{}']) {
+      expect(() => parseStoredSort(raw)).not.toThrow();
+      expect(parseStoredSort(raw)).toBeNull();
+    }
+  });
+
+  it('accepts every key the UI can actually produce', () => {
+    // Guards the list drifting from the SortKey union as columns are added.
+    for (const key of SORT_KEYS) {
+      expect(parseStoredSort(JSON.stringify({ key, direction: 'asc' })))
+        .toEqual({ key, direction: 'asc' });
+    }
+  });
+
+  it('round-trips what the hook writes', () => {
+    const saved = nextSort(null, 'opened')!;
+    expect(parseStoredSort(JSON.stringify(saved))).toEqual(saved);
   });
 });

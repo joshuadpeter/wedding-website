@@ -2,8 +2,16 @@ import type { Database } from '@/lib/database.types';
 
 type GuestRow = Database['public']['Tables']['guests']['Row'];
 
-export type SortKey =
-  | 'name' | 'party' | 'ceremony' | 'status' | 'tag' | 'opened' | 'responded' | 'expires';
+/**
+ * Every sortable column. `SortKey` is derived from this rather than declared
+ * separately, so the two can't drift — a key added to one is a key added to
+ * both, and `sortValue` below stops compiling until it handles it.
+ */
+export const SORT_KEYS = [
+  'name', 'party', 'ceremony', 'status', 'tag', 'opened', 'sent', 'responded', 'expires',
+] as const;
+
+export type SortKey = typeof SORT_KEYS[number];
 
 export type SortDirection = 'asc' | 'desc';
 
@@ -12,11 +20,33 @@ export interface GuestSort {
   direction: SortDirection;
 }
 
+/**
+ * Reads a persisted sort, rejecting anything that isn't currently valid.
+ *
+ * The key set has already changed twice as columns were added, and a browser
+ * can hold an old value indefinitely. An unrecognised key would otherwise reach
+ * the comparator and sort by nothing at all — silently, and only for whoever
+ * had that value stored. Falling back to unsorted is the honest failure.
+ */
+export function parseStoredSort(raw: string | null): GuestSort | null {
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    const { key, direction } = parsed as { key?: unknown; direction?: unknown };
+    if (!SORT_KEYS.includes(key as SortKey)) return null;
+    if (direction !== 'asc' && direction !== 'desc') return null;
+    return { key: key as SortKey, direction };
+  } catch {
+    return null;
+  }
+}
+
 type SortableGuest = Pick<
   GuestRow,
   | 'first_name' | 'last_name' | 'party_size' | 'rsvp_status'
   | 'ceremony_invited' | 'attending_ceremony' | 'access_count'
-  | 'rsvp_responded_at' | 'token_expires_at' | 'tag'
+  | 'rsvp_responded_at' | 'token_expires_at' | 'tag' | 'invite_sent_at'
 >;
 
 /**
@@ -45,10 +75,20 @@ function sortValue(guest: SortableGuest, key: SortKey): string | number | null {
       return guest.tag?.trim().toLowerCase() || null;
     case 'opened':
       return guest.access_count ?? 0;
+    // Not-yet-sent invites are blank cells, so they sink like every other blank
+    // rather than crowding the top when the sort is reversed.
+    case 'sent':
+      return guest.invite_sent_at ? Date.parse(guest.invite_sent_at) : null;
     case 'responded':
       return guest.rsvp_responded_at ? Date.parse(guest.rsvp_responded_at) : null;
     case 'expires':
       return guest.token_expires_at ? Date.parse(guest.token_expires_at) : null;
+    default: {
+      // Exhaustiveness guard: adding a key to SORT_KEYS without a case above
+      // fails to compile here, rather than silently sorting by nothing.
+      const unhandled: never = key;
+      return unhandled;
+    }
   }
 }
 

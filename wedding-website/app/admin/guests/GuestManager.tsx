@@ -1,10 +1,10 @@
 'use client';
 
 import React, { useState, useRef, useEffect, useActionState } from 'react';
-import { addGuest, deleteGuest, importGuests, type MemberInput } from './actions';
+import { addGuest, deleteGuest, importGuests, setInviteSent, type MemberInput } from './actions';
 import { assignSeat, unassignSeat } from '../seating/actions';
 import { validateGuestImport, toImportPayload, buildImportTemplateCsv, type ImportValidation } from '@/lib/guest-import';
-import { buildGuestExportRows } from '@/lib/guest-export';
+import { buildGuestExportRows, buildFullGuestExportRows } from '@/lib/guest-export';
 import { downloadTextFile, downloadBlob } from '@/lib/browser-download';
 import { combineInvitePages, groupGuestsForZip, uniqueFileName } from '@/lib/invite-export';
 import { useGuestFilters } from './hooks/useGuestFilters';
@@ -103,12 +103,16 @@ export default function GuestManager({
   const { sort, sortedGuests, toggle: toggleSort } = useGuestSort(filteredGuests);
 
   // Phase 5b: View toggle (persisted)
-  const [compactView, setCompactView] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return localStorage.getItem('guestTableView') === 'compact';
-    }
-    return false;
-  });
+  // Compact by default. Same post-mount restore as the sort above: reading
+  // localStorage during the first render changes which columns exist and so
+  // makes the client disagree with the server-rendered HTML.
+  const [compactView, setCompactView] = useState(true);
+  useEffect(() => {
+    // Checked against 'expanded' rather than 'compact' so an admin who has
+    // explicitly chosen the roomier view keeps it; only the absence of a stored
+    // preference falls through to the default.
+    if (localStorage.getItem('guestTableView') === 'expanded') setCompactView(false);
+  }, []);
   const toggleView = (compact: boolean) => {
     setCompactView(compact);
     localStorage.setItem('guestTableView', compact ? 'compact' : 'expanded');
@@ -153,6 +157,20 @@ export default function GuestManager({
     });
   };
 
+  // Optimistic, like handleAssignSeat above: a checkbox has to feel instant, and
+  // the server is the source of truth only if it disagrees.
+  const handleInviteSent = async (guest: GuestWithMembers, sent: boolean) => {
+    const prev = guest.invite_sent_at;
+    const next = sent ? new Date().toISOString() : null;
+    setGuests(gs => gs.map(g => (g.id === guest.id ? { ...g, invite_sent_at: next } : g)));
+
+    const res = await setInviteSent(guest.id, sent);
+    if (res?.error) {
+      setGuests(gs => gs.map(g => (g.id === guest.id ? { ...g, invite_sent_at: prev } : g)));
+      alert(res.error);
+    }
+  };
+
   const exportCsv = async () => {
     const { default: Papa } = await import('papaparse');
     const rows = buildGuestExportRows(guests, {
@@ -160,6 +178,16 @@ export default function GuestManager({
       tableFor: g => seatingSummary(g as GuestWithMembers),
     });
     downloadTextFile(Papa.unparse(rows), 'wedding_guest_list.csv');
+  };
+
+  /** The table a single person sits at, by seat assignment rather than party. */
+  const tableForPerson = (kind: 'guest' | 'member', id: string): string | null =>
+    tableName(seating[`${kind}:${id}`]) || null;
+
+  const exportFullCsv = async () => {
+    const { default: Papa } = await import('papaparse');
+    const rows = buildFullGuestExportRows(guests, { baseUrl, tableFor: tableForPerson });
+    downloadTextFile(Papa.unparse(rows), 'wedding_guest_list_full.csv');
   };
 
   const downloadTemplate = () => {
@@ -428,7 +456,16 @@ export default function GuestManager({
 
       <div className={styles.toolbar}>
         <div className={styles.toolbarRow}>
-          <button className={styles.exportButton} onClick={exportCsv}>Export CSV</button>
+          <button className={styles.exportButton} onClick={exportCsv} title="One row per invitation">
+            Export CSV
+          </button>
+          <button
+            className={styles.exportButton}
+            onClick={exportFullCsv}
+            title="One row per person — includes party members and unnamed slots"
+          >
+            Export Full List
+          </button>
 
           <button className={styles.templateButton} onClick={downloadTemplate} type="button">
             Download Template
@@ -603,6 +640,7 @@ export default function GuestManager({
               <SortableHeader label="Ceremony" sortKey="ceremony" sort={sort} onSort={toggleSort} />
               <SortableHeader label="Status" sortKey="status" sort={sort} onSort={toggleSort} />
               <SortableHeader label="Tag" sortKey="tag" sort={sort} onSort={toggleSort} />
+              <SortableHeader label="Sent" sortKey="sent" sort={sort} onSort={toggleSort} align="center" />
               <SortableHeader label="Opened" sortKey="opened" sort={sort} onSort={toggleSort} align="center" />
               {!compactView && <SortableHeader label="RSVP&apos;d At" sortKey="responded" sort={sort} onSort={toggleSort} />}
               {!compactView && <SortableHeader label="RSVP By" sortKey="expires" sort={sort} onSort={toggleSort} />}
@@ -669,6 +707,18 @@ export default function GuestManager({
                     {guest.tag
                       ? <span className={styles.tagBadge} title={guest.tag}>{guest.tag}</span>
                       : <span className={styles.openedNever}>—</span>}
+                  </td>
+                  <td style={{ textAlign: 'center' }}>
+                    <input
+                      type="checkbox"
+                      className={styles.selectCheckbox}
+                      checked={!!guest.invite_sent_at}
+                      onChange={e => handleInviteSent(guest, e.target.checked)}
+                      aria-label={`Invite sent to ${guest.first_name} ${guest.last_name}`}
+                      title={guest.invite_sent_at
+                        ? `Invite sent ${new Date(guest.invite_sent_at).toLocaleDateString()}`
+                        : 'Mark this invite as sent'}
+                    />
                   </td>
                   <td style={{ textAlign: 'center' }}>
                     {guest.access_count ? (
@@ -753,7 +803,7 @@ export default function GuestManager({
             })}
             {filteredGuests.length === 0 && (
               <tr>
-                <td colSpan={compactView ? 9 : 11} className={styles.emptyState}>
+                <td colSpan={compactView ? 10 : 12} className={styles.emptyState}>
                   {hasActiveFilters
                     ? 'No guests match your filters.'
                     : 'No guests added yet. Click "Add Guest" to start.'}

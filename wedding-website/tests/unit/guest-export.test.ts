@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Papa from 'papaparse';
-import { buildGuestExportRows } from '@/lib/guest-export';
+import { buildGuestExportRows, buildFullGuestExportRows } from '@/lib/guest-export';
 import { buildImportTemplateCsv, validateGuestImport, toImportPayload } from '@/lib/guest-import';
 
 const guest = (over: Record<string, unknown> = {}) => ({
@@ -25,7 +25,7 @@ describe('buildGuestExportRows', () => {
     expect(Object.keys(row)).toEqual([
       'First Name', 'Last Name', 'Email', 'Party Size', 'Ceremony Invited',
       'Attending Ceremony', 'Printed Invite', 'Tag', 'Table', 'Status',
-      'Attending Count', 'Message', 'Link',
+      'Attending Count', 'Invite Sent', 'Opened', 'Message', 'Link',
     ]);
   });
 
@@ -51,6 +51,18 @@ describe('buildGuestExportRows', () => {
     expect(yes['Attending Ceremony']).toBe('Yes');
     expect(no['Attending Ceremony']).toContain('reception only');
     expect(na['Attending Ceremony']).toBe('');
+  });
+
+  it('reports when the invite was sent, as a sortable date', () => {
+    const sent = buildGuestExportRows([guest({ invite_sent_at: '2026-08-09T14:23:00Z' })], opts)[0];
+    const unsent = buildGuestExportRows([guest({ invite_sent_at: null })], opts)[0];
+    expect(sent['Invite Sent']).toBe('2026-08-09');
+    expect(unsent['Invite Sent']).toBe('');
+  });
+
+  it('reports the invite-open count, treating null as never opened', () => {
+    expect(buildGuestExportRows([guest({ access_count: 3 })], opts)[0].Opened).toBe(3);
+    expect(buildGuestExportRows([guest({ access_count: null })], opts)[0].Opened).toBe(0);
   });
 
   it('takes the table from the injected resolver', () => {
@@ -87,5 +99,101 @@ describe('import template', () => {
     ]);
     expect(solo).toMatchObject({ firstName: 'Alex', partySize: 1, printedInvite: true });
     expect(solo.members).toEqual([]);
+  });
+});
+
+/* ── Full per-person export ─────────────────────────────────────────────── */
+
+const member = (over: Record<string, unknown> = {}) => ({
+  id: 'm1', guest_id: 'g1', first_name: 'John', last_name: 'Smith',
+  dietary_restrictions: null, is_attending: true, is_active: true,
+  added_by_guest: false, sort_order: 0, created_at: '',
+  ...over,
+}) as any;
+
+const withMembers = (g: Record<string, unknown>, members: unknown[] = []) =>
+  guest({ ...g, guest_members: members });
+
+const fullOpts = { baseUrl: 'https://wed.example', tableFor: () => null };
+
+describe('buildFullGuestExportRows', () => {
+  it('emits a row per person, not per invitation', () => {
+    // The whole point: a party of 3 was previously a single line.
+    const rows = buildFullGuestExportRows(
+      [withMembers({ party_size: 3 }, [member(), member({ id: 'm2', first_name: 'Mary' })])],
+      fullOpts,
+    );
+    expect(rows).toHaveLength(3);
+    expect(rows.map(r => r.Type)).toEqual(['Primary', 'Party member', 'Party member']);
+  });
+
+  it('names the primary guest on every member row', () => {
+    const rows = buildFullGuestExportRows([withMembers({ party_size: 2 }, [member()])], fullOpts);
+    expect(rows[0]['Primary Guest']).toBe('');
+    expect(rows[1]['Primary Guest']).toBe('Alex Smith');
+  });
+
+  it('fills unnamed slots so the row count matches the party size', () => {
+    // Otherwise the export reproduces the very undercount it exists to fix.
+    const rows = buildFullGuestExportRows([withMembers({ party_size: 4 }, [member()])], fullOpts);
+    expect(rows).toHaveLength(4);
+    expect(rows.map(r => r.Type)).toEqual(['Primary', 'Party member', 'Unnamed slot', 'Unnamed slot']);
+    expect(rows[2]['First Name']).toBe('Guest 2');
+    expect(rows[3]['First Name']).toBe('Guest 3');
+  });
+
+  it('produces exactly one row for a solo guest', () => {
+    const rows = buildFullGuestExportRows([withMembers({ party_size: 1 }, [])], fullOpts);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].Type).toBe('Primary');
+  });
+
+  it('repeats party-level columns on every row so sorting stays meaningful', () => {
+    const rows = buildFullGuestExportRows(
+      [withMembers({ party_size: 2, tag: 'Family', invite_sent_at: '2026-08-09T00:00:00Z' }, [member()])],
+      fullOpts,
+    );
+    for (const r of rows) {
+      expect(r.Tag).toBe('Family');
+      expect(r['Party Size']).toBe(2);
+      expect(r['Invite Sent']).toBe('2026-08-09');
+    }
+  });
+
+  it('resolves the table per person, since a member can sit apart from their host', () => {
+    const rows = buildFullGuestExportRows(
+      [withMembers({ party_size: 2 }, [member()])],
+      { ...fullOpts, tableFor: (kind) => (kind === 'guest' ? 'Table 1' : 'Table 9') },
+    );
+    expect(rows[0].Table).toBe('Table 1');
+    expect(rows[1].Table).toBe('Table 9');
+  });
+
+  it('takes attendance from the member, not the party', () => {
+    const rows = buildFullGuestExportRows(
+      [withMembers({ party_size: 3, rsvp_status: 'attending' }, [
+        member({ is_attending: false }),
+        member({ id: 'm2', is_attending: null }),
+      ])],
+      fullOpts,
+    );
+    expect(rows.map(r => r.Attending)).toEqual(['Yes', 'No', '']);
+  });
+
+  it('leaves contact details and the RSVP link blank on member rows', () => {
+    // They belong to the invitation; repeating them would imply the member has
+    // their own link, which they do not.
+    const rows = buildFullGuestExportRows([withMembers({ party_size: 2 }, [member()])], fullOpts);
+    expect(rows[0].Link).toBe('https://wed.example/rsvp/tok-1');
+    expect(rows[1].Link).toBe('');
+    expect(rows[1].Email).toBe('');
+  });
+
+  it('skips soft-deleted members but still fills their slot', () => {
+    const rows = buildFullGuestExportRows(
+      [withMembers({ party_size: 2 }, [member({ is_active: false })])],
+      fullOpts,
+    );
+    expect(rows.map(r => r.Type)).toEqual(['Primary', 'Unnamed slot']);
   });
 });

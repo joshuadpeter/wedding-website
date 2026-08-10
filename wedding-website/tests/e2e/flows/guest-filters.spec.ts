@@ -233,3 +233,138 @@ test('the ZIP holds one combined image per guest, split by tag', async ({ page }
     height: 2100,
   });
 });
+
+test('the Invite Sent checkbox saves without opening the edit modal', async ({ page }) => {
+  // The point of the column: marking ~100 invites sent, one click each, rather
+  // than a modal round-trip per guest.
+  await page.getByPlaceholder(/search by name or email/i).fill(`Alpha${RUN}`);
+  const row = page.getByRole('row', { name: new RegExp(`Alpha${RUN}`) });
+  const sent = row.getByRole('checkbox', { name: /invite sent/i });
+
+  await expect(sent).not.toBeChecked();
+  await sent.check();
+
+  // It reached the database, not just the component.
+  await expect.poll(async () => {
+    const { data } = await db.from('guests').select('invite_sent_at')
+      .eq('last_name', `Alpha${RUN}`).single();
+    return data?.invite_sent_at !== null;
+  }).toBe(true);
+
+  // And it survives a reload.
+  await page.reload();
+  await page.getByPlaceholder(/search by name or email/i).fill(`Alpha${RUN}`);
+  await expect(page.getByRole('row', { name: new RegExp(`Alpha${RUN}`) })
+    .getByRole('checkbox', { name: /invite sent/i })).toBeChecked();
+
+  // Unticking clears it again.
+  await page.getByRole('row', { name: new RegExp(`Alpha${RUN}`) })
+    .getByRole('checkbox', { name: /invite sent/i }).uncheck();
+  await expect.poll(async () => {
+    const { data } = await db.from('guests').select('invite_sent_at')
+      .eq('last_name', `Alpha${RUN}`).single();
+    return data?.invite_sent_at;
+  }).toBeNull();
+});
+
+test('the stats bar separates invitations from people invited', async ({ page }) => {
+  // Fixtures are party_size 1, so seed one larger party and check the two
+  // numbers diverge — a single count cannot be both.
+  const token = randomUUID();
+  await db.from('guests').insert({
+    invite_token: token, first_name: 'Big', last_name: `Party${RUN}`,
+    party_size: 5, rsvp_status: 'pending', ceremony_invited: true, is_active: true,
+  });
+  try {
+    await page.reload();
+    const value = async (label: string) =>
+      Number(await page.locator('div', { has: page.getByText(label, { exact: true }) })
+        .last().locator('span').first().innerText());
+
+    const parties = await value('Parties');
+    const invited = await value('Invited');
+    expect(invited).toBeGreaterThan(parties);
+    // The seeded party alone contributes 5 heads against 1 invitation.
+    expect(invited - parties).toBeGreaterThanOrEqual(4);
+  } finally {
+    await db.from('guests').delete().eq('last_name', `Party${RUN}`);
+  }
+});
+
+test('the full export has a row per person, the guest export one per invitation', async ({ page }) => {
+  const token = randomUUID();
+  const { data: g } = await db.from('guests').insert({
+    invite_token: token, first_name: 'Household', last_name: `Full${RUN}`,
+    party_size: 3, rsvp_status: 'pending', ceremony_invited: true, is_active: true,
+  }).select('id').single();
+  await db.from('guest_members').insert({
+    guest_id: g!.id, first_name: 'Partner', sort_order: 0, is_active: true,
+  });
+
+  try {
+    await page.reload();
+    await page.getByPlaceholder(/search by name or email/i).fill(`Full${RUN}`);
+
+    const grab = async (name: RegExp) => {
+      const dl = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByRole('button', { name }).click(),
+      ]);
+      return readFile((await dl[0].path())!, 'utf8');
+    };
+
+    const perInvitation = await grab(/^Export CSV$/);
+    const perPerson = await grab(/^Export Full List$/);
+
+    const rowsFor = (csv: string) =>
+      csv.split('\n').filter(l => l.includes(`Full${RUN}`) || l.includes('Partner')).length;
+
+    // One invitation, but three people: primary + named member + unnamed slot.
+    expect(rowsFor(perInvitation)).toBe(1);
+    expect(rowsFor(perPerson)).toBe(3);
+
+    expect(perPerson).toContain('Primary Guest');
+    expect(perPerson).toContain('Unnamed slot');
+    expect(perPerson).toMatch(/Partner[^\n]*Party member[^\n]*Household/);
+  } finally {
+    await db.from('guests').delete().eq('last_name', `Full${RUN}`);
+  }
+});
+
+test('the chosen sort survives a reload, and a retired key does not', async ({ page }) => {
+  await page.getByPlaceholder(/search by name or email/i).fill(RUN);
+  await page.getByRole('button', { name: /^Name/ }).click();
+  await page.getByRole('button', { name: /^Name/ }).click();   // descending
+  expect(await visibleOrder(page)).toEqual(['Charlie', 'Bravo', 'Alpha']);
+
+  await page.reload();
+  await page.getByPlaceholder(/search by name or email/i).fill(RUN);
+  await expect(page.locator('th[aria-sort="descending"]')).toHaveCount(1);
+  expect(await visibleOrder(page)).toEqual(['Charlie', 'Bravo', 'Alpha']);
+
+  // A key from an older build must not survive an upgrade — sorting by a column
+  // that no longer exists would order by nothing at all.
+  await page.evaluate(() =>
+    localStorage.setItem('guestTableSort', JSON.stringify({ key: 'retired', direction: 'asc' })));
+  await page.reload();
+  await page.getByPlaceholder(/search by name or email/i).fill(RUN);
+  await expect(page.locator('th[aria-sort="ascending"], th[aria-sort="descending"]')).toHaveCount(0);
+
+  // Clearing the sort clears the stored value too.
+  await page.getByRole('button', { name: /^Name/ }).click();
+  await page.getByRole('button', { name: /^Name/ }).click();
+  await page.getByRole('button', { name: /^Name/ }).click();
+  expect(await page.evaluate(() => localStorage.getItem('guestTableSort'))).toBeNull();
+});
+
+test('the guest table opens in compact view by default', async ({ page }) => {
+  await page.evaluate(() => localStorage.removeItem('guestTableView'));
+  await page.reload();
+  // Compact hides the two date columns; their absence is the observable signal.
+  await expect(page.getByRole('button', { name: /RSVP'd At/ })).toHaveCount(0);
+
+  // An explicit choice of the roomier view still wins.
+  await page.evaluate(() => localStorage.setItem('guestTableView', 'expanded'));
+  await page.reload();
+  await expect(page.getByRole('button', { name: /RSVP'd At/ })).toHaveCount(1);
+});
