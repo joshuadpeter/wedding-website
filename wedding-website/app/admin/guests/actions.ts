@@ -218,6 +218,27 @@ export async function updateGuest(
   return { success: true };
 }
 
+/**
+ * Marks an invite as sent, or clears it.
+ *
+ * Stored as a timestamp rather than a flag — it costs nothing and means the
+ * guest list can show *when*, which is what you actually want when chasing a
+ * reply. `invite_sent_at` has existed in the schema since the start; this is
+ * the first thing to write to it.
+ */
+export async function setInviteSent(id: string, sent: boolean): Promise<GuestActionState> {
+  const { supabase } = await requireAuth();
+  const { error } = await supabase
+    .from('guests')
+    .update({ invite_sent_at: sent ? new Date().toISOString() : null })
+    .eq('id', id);
+  if (error) {
+    return { error: `Failed to update invite status: ${error.message}` };
+  }
+  revalidatePath('/admin', 'layout');
+  return { success: true };
+}
+
 export async function deleteGuest(id: string): Promise<GuestActionState> {
   const { supabase } = await requireAuth();
   const { error } = await supabase.from('guests').delete().eq('id', id);
