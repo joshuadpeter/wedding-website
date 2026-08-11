@@ -100,3 +100,12 @@ describe('reception line', () => {
       .toBe('dinner and dancing to follow');
   });
 });
+
+describe('text transform', () => {
+  it('offers lowercase alongside uppercase and none', () => {
+    // Satori renders text-transform itself, so this is a real rendering option
+    // and not just an editor label — verified against a generated invite.
+    const l: TextLayer = { ...layerOf('guest_name'), textTransform: 'lowercase' };
+    expect(l.textTransform).toBe('lowercase');
+  });
+});

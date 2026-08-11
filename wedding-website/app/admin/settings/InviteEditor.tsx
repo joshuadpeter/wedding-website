@@ -51,6 +51,9 @@ const FONT_OPTIONS: { value: TextLayer['fontFamily']; label: string }[] = [
 const TRANSFORM_OPTIONS: { value: TextLayer['textTransform']; label: string }[] = [
   { value: 'none', label: 'None' },
   { value: 'uppercase', label: 'UPPERCASE' },
+  // For times especially: "2:00 PM" set in small caps reads as shouting on an
+  // otherwise quiet card.
+  { value: 'lowercase', label: 'lowercase' },
 ];
 
 const ALIGN_OPTIONS: { value: TextLayer['textAlign']; label: string }[] = [

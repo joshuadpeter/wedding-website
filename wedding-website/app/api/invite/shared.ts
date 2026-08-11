@@ -54,7 +54,7 @@ export interface TextLayer {
   fontSize: number;
   color: string;
   letterSpacing: string;
-  textTransform: 'uppercase' | 'none';
+  textTransform: 'uppercase' | 'lowercase' | 'none';
   textAlign: 'center' | 'left' | 'right';
   /** Horizontal position as fraction of width (0=left, 0.5=center, 1=right) */
   x: number;
