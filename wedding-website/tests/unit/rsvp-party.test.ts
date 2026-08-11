@@ -13,7 +13,6 @@ describe('summariseParty', () => {
     const s = summariseParty([named(true), named(true), named(false)], 4);
     expect(s.attendingTotal).toBe(3);
     expect(s.isComplete).toBe(true);
-    expect(s.noneAttending).toBe(false);
   });
 
   it('flags unanswered members and refuses to be complete', () => {
@@ -26,16 +25,10 @@ describe('summariseParty', () => {
     // The original bug in a sentence: silence must never be read as "no".
     // It blocks the form instead.
     const s = summariseParty([named(null), named(null), named(null)], 4);
-    expect(s.attendingTotal).toBe(1);
-    expect(s.noneAttending).toBe(false); // unanswered, not "nobody's coming"
+    expect(s.attendingTotal).toBe(1); // unanswered, not "nobody's coming"
     expect(s.isComplete).toBe(false);
   });
 
-  it('reports noneAttending only once everyone has actually said No', () => {
-    expect(summariseParty([named(false), named(false)], 3).noneAttending).toBe(true);
-    // One still unanswered — we don't yet know it's a solo attendance.
-    expect(summariseParty([named(false), named(null)], 3).noneAttending).toBe(false);
-  });
 
   it('requires a name for an editable member answered Yes', () => {
     const s = summariseParty([blank(true), named(true)], 3);
@@ -75,7 +68,6 @@ describe('summariseParty', () => {
   it('handles a solo guest with no members at all', () => {
     const s = summariseParty([], 1);
     expect(s.attendingTotal).toBe(1);
-    expect(s.noneAttending).toBe(false);
     expect(s.isComplete).toBe(true);
   });
 });

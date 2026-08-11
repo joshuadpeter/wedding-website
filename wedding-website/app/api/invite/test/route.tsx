@@ -44,7 +44,8 @@ export async function GET(request: Request) {
       guestName: testGuestName,
       memberNames: ['Jane Smith', 'Guest 1'],
       deadline: 'September 1st 2026',
-      displayTime: config.guestArrivalTime || config.ceremonyTime,
+      // Matches the real invite: ceremony time, not the earlier arrival time.
+      displayTime: config.ceremonyTime,
     });
 
     // ── Background ──

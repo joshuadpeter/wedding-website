@@ -71,6 +71,7 @@ export async function GET(
       guestName: `${guest.first_name} ${guest.last_name}`,
       memberNames,
       deadline,
+      ceremonyInvited: guest.ceremony_invited ?? true,
     });
 
     const renderCtx = {
