@@ -70,6 +70,7 @@ export default async function RSVPPage({ params }: Props) {
 
   // Parse event times
   const ceremonyTime = parseEventTime(infoMap.ceremony?.content, '4:00 PM');
+  const cocktailTime = parseEventTime(infoMap.cocktail?.content, '5:00 PM');
   const receptionTime = parseEventTime(infoMap.reception?.content, '6:30 PM');
 
   // Check RSVP expiry
@@ -161,6 +162,7 @@ export default async function RSVPPage({ params }: Props) {
       token={token}
       ceremonyInvited={guest.ceremony_invited}
       ceremonyTime={ceremonyTime}
+      cocktailTime={cocktailTime}
       receptionTime={receptionTime}
       venueName={infoMap.venue?.title || 'Venue Name'}
       weddingDate={infoMap.wedding_date?.title || ''}

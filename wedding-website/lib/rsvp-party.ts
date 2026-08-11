@@ -26,9 +26,7 @@ export interface PartySummary {
   unanswered: number[];
   /** Indices the guest may name, answered Yes, but left blank. */
   missingNames: number[];
-  /** Everyone answered, and every answer was No. */
-  noneAttending: boolean;
-  /** Nothing left to fix — safe to submit (bar the solo confirmation). */
+  /** Nothing left to fix — safe to submit. */
   isComplete: boolean;
 }
 
@@ -60,7 +58,6 @@ export function summariseParty(
     attendingTotal: Math.min(1 + yesCount, Math.max(partySize, 1)),
     unanswered,
     missingNames,
-    noneAttending: members.length > 0 && unanswered.length === 0 && yesCount === 0,
     isComplete: unanswered.length === 0 && missingNames.length === 0,
   };
 }

@@ -466,49 +466,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* "Is it just you?" — raised only when every member was answered No. */
-.soloConfirm {
-  margin-block-start: var(--space-sm);
-  padding: var(--space-sm) var(--space-md);
-  border: 1px solid var(--color-accent);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
-}
-
-.soloConfirmText {
-  margin: 0 0 var(--space-sm);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-text);
-}
-
-.soloConfirmActions {
-  display: flex;
-  gap: var(--space-sm);
-  flex-wrap: wrap;
-}
-
-.soloConfirmYes,
-.soloConfirmNo {
-  padding: 0.4rem 0.9rem;
-  border-radius: var(--radius-md);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  cursor: pointer;
-  border: 1px solid var(--color-accent);
-}
-
-.soloConfirmYes {
-  background: var(--color-accent);
-  color: white;
-}
-
-.soloConfirmNo {
-  background: transparent;
-  color: var(--color-text);
-}
-
 /* Headcount echoed on the confirmation screen. */
 .successHeadcount {
   margin-block-start: var(--space-sm);
@@ -785,4 +742,18 @@
     padding: 0.7rem var(--space-md);
     font-size: 16px; /* prevents iOS zoom on focus */
   }
+}
+
+/* Event times on the confirmation screen. Quieter than the thank-you message
+   above it — it's a reminder, not the headline. */
+.successTimes {
+  margin-block-start: var(--space-md);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-text-soft);
+  line-height: 1.7;
+}
+
+.successTimes p {
+  margin: 0;
 }

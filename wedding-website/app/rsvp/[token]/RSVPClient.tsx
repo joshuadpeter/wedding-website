@@ -74,6 +74,7 @@ interface RSVPClientProps {
   token: string;
   ceremonyInvited: boolean;
   ceremonyTime: string;
+  cocktailTime: string;
   receptionTime: string;
   venueName: string;
   weddingDate: string;
@@ -91,6 +92,7 @@ export default function RSVPClient({
   token,
   ceremonyInvited,
   ceremonyTime,
+  cocktailTime,
   receptionTime,
   venueName,
   weddingDate,
@@ -166,13 +168,6 @@ export default function RSVPClient({
   const [memberErrors, setMemberErrors] = useState<Record<number, string>>({});
   /** Rows the guest hasn't answered for, once they've tried to submit. */
   const [unansweredShown, setUnansweredShown] = useState<number[]>([]);
-  /** The "is it just you?" panel, raised when every answer is No. */
-  const [askSoloConfirm, setAskSoloConfirm] = useState(false);
-
-  // A ref, not state: the submit handler runs synchronously off the click, so
-  // it has to see the confirmation immediately rather than a render later.
-  const soloConfirmedRef = useRef(false);
-  const submitBtnRef = useRef<HTMLButtonElement>(null);
   const memberSectionRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -271,6 +266,18 @@ export default function RSVPClient({
                 You&apos;ve told us <strong>{party.attendingTotal}</strong> of {guest.party_size} are attending.
               </p>
             )}
+            {/* Reads the choice they just made rather than the guest row, which
+                still holds the previous answer until the server revalidates. */}
+            {!declined && (
+              <div className={styles.successTimes}>
+                <EventTimes
+                  atCeremony={ceremonyInvited && attendingCeremony}
+                  ceremonyTime={ceremonyTime}
+                  cocktailTime={cocktailTime}
+                  receptionTime={receptionTime}
+                />
+              </div>
+            )}
             <div className={styles.buttonRow}>
               <button type="button" onClick={() => setIsEditing(true)} className={styles.homeLink}>
                 Edit Response
@@ -332,11 +339,13 @@ export default function RSVPClient({
             )}
             <hr className={styles.responseDivider} />
             {weddingDate && <p className={styles.responseDate}>{weddingDate}</p>}
-            {ceremonyInvited ? (
-              <p>Ceremony begins at {ceremonyTime}</p>
-            ) : (
-              <p>Reception begins at {receptionTime}</p>
-            )}
+            {/* NULL means never asked, i.e. attending. */}
+            <EventTimes
+              atCeremony={ceremonyInvited && guest.attending_ceremony !== false}
+              ceremonyTime={ceremonyTime}
+              cocktailTime={cocktailTime}
+              receptionTime={receptionTime}
+            />
             <p>{venueName}</p>
           </div>
 
@@ -562,35 +571,6 @@ export default function RSVPClient({
                 })}
               </div>
 
-              {/* Raised only on a submit attempt where nobody else is coming —
-                  the case that used to sail through and undercount the party. */}
-              {askSoloConfirm && (
-                <div className={styles.soloConfirm} role="alert">
-                  <p className={styles.soloConfirmText}>
-                    You haven&apos;t included anyone else from your party of {guest.party_size}. Is it just you?
-                  </p>
-                  <div className={styles.soloConfirmActions}>
-                    <button
-                      type="button"
-                      className={styles.soloConfirmYes}
-                      onClick={() => {
-                        soloConfirmedRef.current = true;
-                        setAskSoloConfirm(false);
-                        submitBtnRef.current?.click();
-                      }}
-                    >
-                      Yes, just me
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.soloConfirmNo}
-                      onClick={() => setAskSoloConfirm(false)}
-                    >
-                      Let me fix that
-                    </button>
-                  </div>
-                </div>
-              )}
             </div>
           )}
 
@@ -625,13 +605,14 @@ export default function RSVPClient({
             )}
             <button
               type="submit"
-              ref={submitBtnRef}
               className={styles.button}
               disabled={isPending}
               onClick={(e) => {
                 if (attending && hasPartyMembers) {
-                  // 1. Nobody may be left unanswered — this is the guard that
-                  //    stops a party being silently recorded as one person.
+                  // 1. Nobody may be left unanswered. This is what stops a party
+                  //    being silently recorded as one person — and, now that every
+                  //    person is answered for explicitly, all-No is a deliberate
+                  //    statement that needs no second confirmation.
                   if (party.unanswered.length > 0) {
                     e.preventDefault();
                     setUnansweredShown(party.unanswered);
@@ -648,15 +629,6 @@ export default function RSVPClient({
                     )));
                     return;
                   }
-
-                  // 3. Everyone answered No. Answered, so not a slip — but ask
-                  //    once, since it's indistinguishable from a misread form.
-                  if (party.noneAttending && !soloConfirmedRef.current) {
-                    e.preventDefault();
-                    setAskSoloConfirm(true);
-                    memberSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    return;
-                  }
                 }
                 setMemberErrors({});
               }}
@@ -671,6 +643,29 @@ export default function RSVPClient({
 }
 /* ── Gifting block — reused inside success and already-responded cards ── */
 type StylesMap = Record<string, string>;
+
+/**
+ * When the guest's day starts.
+ *
+ * Two ways to be a reception guest: never invited to the ceremony, or invited
+ * and opted out. Both start at the cocktail hour, so both are told when it is —
+ * giving only the reception time would have them arrive an hour late. Shared by
+ * the confirmation and already-responded views so the two can't disagree.
+ */
+function EventTimes({ atCeremony, ceremonyTime, cocktailTime, receptionTime }: {
+  atCeremony: boolean;
+  ceremonyTime: string;
+  cocktailTime: string;
+  receptionTime: string;
+}) {
+  if (atCeremony) return <p>Ceremony begins at {ceremonyTime}</p>;
+  return (
+    <>
+      <p>Cocktail hour begins at {cocktailTime}</p>
+      <p>Reception begins at {receptionTime}</p>
+    </>
+  );
+}
 
 function SeatingBlock({ info, styles }: { info: SeatingInfo; styles: StylesMap }) {
   return (

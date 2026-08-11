@@ -136,7 +136,10 @@ test('answering Yes for the party records the full headcount', async ({ page }) 
   }
 });
 
-test('answering No for everyone asks for confirmation before recording a party of one', async ({ page }) => {
+test('answering No for everyone records a party of one, without a second prompt', async ({ page }) => {
+  // Each person is answered for explicitly, so all-No is already a deliberate
+  // statement. The extra "is it just you?" confirmation that used to sit here
+  // was only needed back when the form defaulted every checkbox to unticked.
   const { token, id } = await seedGuest({ partySize: 3, members: ['Ada', 'Grace'] });
   try {
     await page.goto(`/rsvp/${token}`);
@@ -145,13 +148,8 @@ test('answering No for everyone asks for confirmation before recording a party o
     await page.locator('label[for="member-1-no"]').click();
     await page.locator('button[type="submit"]').click();
 
-    // Answered, so not a slip — but indistinguishable from a misread form,
-    // so it is confirmed rather than assumed.
-    await expect(page.getByText(/is it just you/i)).toBeVisible();
-    await expect(page.getByRole('heading', { name: /thank you/i })).toBeHidden();
-
-    await page.getByRole('button', { name: /yes, just me/i }).click();
     await expect(page.getByRole('heading', { name: /thank you/i })).toBeVisible();
+    await expect(page.getByText(/is it just you/i)).toBeHidden();
 
     const { data } = await db
       .from('guests').select('attending_count').eq('id', id).single();
@@ -242,6 +240,93 @@ test('every text field a guest can tap is at least 16px on a phone', async ({ br
 
       await ctx.close();
     }
+  } finally {
+    await cleanup(id);
+  }
+});
+
+test('the confirmation screen states the times, matching the choice just made', async ({ page }) => {
+  // The thank-you screen is the last thing many guests read. It reads the live
+  // form choice, not the guest row, which still holds the previous answer until
+  // the server revalidates.
+  const { token, id } = await seedGuest({ ceremonyInvited: true });
+  try {
+    await page.goto(`/rsvp/${token}`);
+    await page.locator('label[for="attending-yes"]').click();
+    await page.locator('label[for="ceremony-no"]').click();      // reception only
+    await page.locator('button[type="submit"]').click();
+
+    await expect(page.getByRole('heading', { name: /thank you/i })).toBeVisible();
+    await expect(page.getByText(/cocktail hour begins at/i)).toBeVisible();
+    await expect(page.getByText(/ceremony begins at/i)).toBeHidden();
+  } finally {
+    await cleanup(id);
+  }
+});
+
+test('a declined guest is not told when anything starts', async ({ page }) => {
+  const { token, id } = await seedGuest({ ceremonyInvited: true });
+  try {
+    await page.goto(`/rsvp/${token}`);
+    await page.locator('label[for="attending-no"]').click();
+    await page.locator('button[type="submit"]').click();
+
+    await expect(page.getByRole('heading', { name: /sorry|miss|regret/i }).first()).toBeVisible();
+    await expect(page.getByText(/begins at/i)).toBeHidden();
+  } finally {
+    await cleanup(id);
+  }
+});
+
+test('a reception-only guest is told when the cocktail hour starts, not just dinner', async ({ page }) => {
+  // Giving only the reception time would have them arrive an hour after
+  // everyone else, having missed the part they were invited from.
+  const { token, id } = await seedGuest({ ceremonyInvited: false });
+  try {
+    await page.goto(`/rsvp/${token}`);
+    await page.locator('label[for="attending-yes"]').click();
+    await page.locator('button[type="submit"]').click();
+    await expect(page.getByRole('heading', { name: /thank you/i })).toBeVisible();
+
+    await page.goto(`/rsvp/${token}`);
+    await expect(page.getByText(/cocktail hour begins at/i)).toBeVisible();
+    await expect(page.getByText(/reception begins at/i)).toBeVisible();
+  } finally {
+    await cleanup(id);
+  }
+});
+
+test('choosing reception-only switches the confirmation to the cocktail hour', async ({ page }) => {
+  // Invited to the ceremony but opted out: they are a reception guest for the
+  // day regardless of what their invitation allowed.
+  const { token, id } = await seedGuest({ ceremonyInvited: true });
+  try {
+    await page.goto(`/rsvp/${token}`);
+    await page.locator('label[for="attending-yes"]').click();
+    await page.locator('label[for="ceremony-no"]').click();
+    await page.locator('button[type="submit"]').click();
+    await expect(page.getByRole('heading', { name: /thank you/i })).toBeVisible();
+
+    await page.goto(`/rsvp/${token}`);
+    await expect(page.getByText(/cocktail hour begins at/i)).toBeVisible();
+    await expect(page.getByText(/reception begins at/i)).toBeVisible();
+    await expect(page.getByText(/ceremony begins at/i)).toBeHidden();
+  } finally {
+    await cleanup(id);
+  }
+});
+
+test('a ceremony guest still sees the ceremony time', async ({ page }) => {
+  const { token, id } = await seedGuest({ ceremonyInvited: true });
+  try {
+    await page.goto(`/rsvp/${token}`);
+    await page.locator('label[for="attending-yes"]').click();
+    await page.locator('label[for="ceremony-yes"]').click();
+    await page.locator('button[type="submit"]').click();
+    await expect(page.getByRole('heading', { name: /thank you/i })).toBeVisible();
+
+    await page.goto(`/rsvp/${token}`);
+    await expect(page.getByText(/ceremony begins at/i)).toBeVisible();
   } finally {
     await cleanup(id);
   }
