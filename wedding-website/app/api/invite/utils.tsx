@@ -273,6 +273,8 @@ export function buildLayerContext(
     memberNames: string[];
     deadline: string | null;
     displayTime?: string;
+    /** Defaults to true — a reception-only guest is the exception. */
+    ceremonyInvited?: boolean;
   }
 ): LayerContext {
   return {
@@ -283,6 +285,7 @@ export function buildLayerContext(
     venueName: config.venueName,
     venueAddress: config.venueAddress,
     guestName: opts.guestName,
+    ceremonyInvited: opts.ceremonyInvited ?? true,
     partyMembers: opts.memberNames,
     rsvpDeadline: opts.deadline,
     giftingHeading: config.gifting.heading,

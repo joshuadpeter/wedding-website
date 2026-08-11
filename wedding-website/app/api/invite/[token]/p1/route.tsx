@@ -43,7 +43,10 @@ export async function GET(
     }
 
     // ── Determine display time based on ceremony vs cocktail guest ──
-    const displayTime = guest.ceremony_invited ? config.guestArrivalTime : config.cocktailTime;
+    // The printed invite carries the ceremony time, not the earlier arrival
+    // time — the arrival time is guidance for the website and schedule, and on
+    // a card it reads as though the ceremony itself starts then.
+    const displayTime = guest.ceremony_invited ? config.ceremonyTime : config.cocktailTime;
 
     // ── Build member list for the layer context ──
     const members = guest.guest_members || [];
@@ -63,6 +66,7 @@ export async function GET(
       memberNames,
       deadline,
       displayTime,
+      ceremonyInvited: guest.ceremony_invited ?? true,
     });
 
     const layers = getEffectiveLayers('p1', config.template);

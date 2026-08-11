@@ -202,6 +202,8 @@ export interface LayerContext {
   venueName: string;
   venueAddress: string;
   guestName: string;
+  /** Whether this guest is invited to the ceremony, not the reception only. */
+  ceremonyInvited: boolean;
   partyMembers: string[];
   rsvpDeadline: string | null;
   giftingHeading: string;
@@ -267,7 +269,9 @@ export function resolveLayerContent(layer: TextLayer, ctx: LayerContext): string
     case 'invite_line_1':  return 'together with their families';
     case 'invite_line_2':  return `invite ${ctx.guestName}`;
     case 'invite_line_3':  return 'to celebrate their wedding';
-    case 'reception_text': return 'reception to follow';
+    // Nothing precedes the reception for a reception-only guest, so the line is
+    // omitted rather than promising them something that isn't on their invite.
+    case 'reception_text': return ctx.ceremonyInvited ? 'reception to follow' : null;
     case 'scan_to_rsvp':   return 'scan to rsvp';
     case 'exclusivity_note': return ctx.partyMembers.length > 0
       ? 'This invitation is exclusively for you and your party'
@@ -295,7 +299,7 @@ export function resolveLayerDefault(layer: TextLayer, ctx: LayerContext): string
     case 'invite_line_1':  return 'together with their families';
     case 'invite_line_2':  return `invite ${ctx.guestName}`;
     case 'invite_line_3':  return 'to celebrate their wedding';
-    case 'reception_text': return 'reception to follow';
+    case 'reception_text': return ctx.ceremonyInvited ? 'reception to follow' : null;
     case 'scan_to_rsvp':   return 'scan to rsvp';
     case 'exclusivity_note': return ctx.partyMembers.length > 0
       ? 'This invitation is exclusively for you and your party'
@@ -314,6 +318,7 @@ export function resolveLayerPreview(l: TextLayer, ctx: Partial<LayerContext>): s
     venueName: ctx.venueName || 'Venue Name',
     venueAddress: ctx.venueAddress || 'Address',
     guestName: ctx.guestName || 'John & Jane Smith',
+    ceremonyInvited: ctx.ceremonyInvited ?? true,
     partyMembers: ctx.partyMembers || ['Jane Smith', 'Guest 1'],
     rsvpDeadline: ctx.rsvpDeadline || 'September 1st 2026',
     giftingHeading: ctx.giftingHeading || 'Gifts & Registry',

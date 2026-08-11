@@ -15,7 +15,7 @@ const ctx = (over: Partial<LayerContext> = {}): LayerContext => ({
   partner1Name: 'Alex', partner2Name: 'Sam',
   weddingDate: '2026-10-10', ceremonyTime: '4:00 PM',
   venueName: 'The Venue', venueAddress: '1 Road',
-  guestName: 'Jane Smith', partyMembers: ['John Smith'],
+  guestName: 'Jane Smith', ceremonyInvited: true, partyMembers: ['John Smith'],
   rsvpDeadline: '', giftingHeading: '', giftingMessage: '', giftingPaymentLink: '',
   ...over,
 });
@@ -76,5 +76,27 @@ describe('renderLayersJsx — the guest-name group', () => {
 
   it('drops the heading for a solo guest', () => {
     expect(render(group, ctx({ partyMembers: [] }))).toEqual(['Jane Smith']);
+  });
+});
+
+describe('reception line', () => {
+  const receptionLayer = { ...layerOf('guest_name'), type: 'reception_text' } as TextLayer;
+
+  it('appears for a guest invited to the ceremony', () => {
+    expect(resolveLayerContent(receptionLayer, ctx({ ceremonyInvited: true })))
+      .toBe('reception to follow');
+  });
+
+  it('is omitted for a reception-only guest', () => {
+    // Nothing precedes the reception on their invite, so the line would be
+    // promising them an event they aren't invited to.
+    expect(resolveLayerContent(receptionLayer, ctx({ ceremonyInvited: false }))).toBeNull();
+  });
+
+  it('still honours a custom text override either way', () => {
+    // The override is the admin's explicit choice; it isn't ours to suppress.
+    const overridden = { ...receptionLayer, text: 'dinner and dancing to follow' };
+    expect(resolveLayerContent(overridden, ctx({ ceremonyInvited: false })))
+      .toBe('dinner and dancing to follow');
   });
 });
