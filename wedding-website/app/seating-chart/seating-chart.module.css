@@ -60,8 +60,9 @@
 .card {
   width: 5in;
   height: 7in;
-  /* Generous inset: most printers can't print to the edge of cardstock. */
-  padding: 0.5in 0.45in;
+  /* Generous inset: most printers can't print to the edge of cardstock. The
+     extra top space leaves room for the sticker that mounts the card. */
+  padding: 0.9in 0.45in 0.5in;
   background: #fffdf9;
   box-shadow: 0 2px 6px rgba(44, 62, 90, 0.06), 0 14px 36px -12px rgba(44, 62, 90, 0.22);
   display: flex;
