@@ -44,17 +44,19 @@ A two-panel board that shows the whole room at once — no data entry beyond nam
 **Manage tables** (collapsible panel)
 - Add tables with a name and capacity; rename, re-capacity, or delete them.
 - Live occupancy (`6/8`) per table.
-- **Reorder** table cards by dragging the `⋮⋮` handle in a card's header. Order persists to `sort_order` and drives every table list (board, guest-management dropdowns, public finder).
+- **Reorder** tables by dragging one onto another in the *Manage tables* list — every table is in view there, so moving the last to the first is a short drag — or by the `⋮⋮` handle in a board card's header. **Sort by name** orders them in one click, numbers in numeric order (`Table 2` before `Table 10`); it asks first, since it replaces the current order. Order persists to `sort_order` and drives every table list (board, guest-management dropdowns, public finder).
 
 **To be seated** (left pool)
+- **Follows you as you scroll** — the column stays in view down the whole board (capped at the window height; the guest list scrolls inside it), so a far table is always a short drag away.
 - Everyone not yet seated, **grouped by party** and **color-coded** so a split party is obvious at a glance.
 - **Search** by name or party.
 - **Status filter chips** — `Attending`, `No RSVP`, `Not attending` (each with a live count). Any combination can be active; the default shows *Attending + No RSVP* so declined guests don't clutter the pool.
 
 **Assigning**
 - **Drag** a person onto a table. Drag a **party header** to seat the whole group in one motion. Drag between tables, or back to the pool to unseat (or use the `×` on a seat).
-- **Tap fallback for phones** — tap a person, then tap a table.
-- **Capacity is enforced** both ways: a full table refuses a drop (brief red flash) and the server re-checks on every assignment. All moves are optimistic and revert if the save fails.
+- **Auto-scroll while dragging** — hold a person (or a table's `⋮⋮` handle) near the top or bottom edge of the window and the board scrolls, faster the closer you get, so tables below the fold are reachable.
+- **Click to seat** — click a person (waiting or already seated) to open a table picker beside them: type a table name or number to filter, then press Enter or click. Click a **party header** to seat the whole party. Tables without room are shown but greyed out with the reason (`Full`, `Only 2 seats left`); the picker also offers *Move back to "To be seated"*. Keyboard: Tab to a person, Enter to open, ↑/↓ to choose, Esc to close.
+- **Capacity is enforced** everywhere: a full table refuses a drop (brief red flash), the picker won't offer it, and the server re-checks on every assignment. All moves are optimistic and revert if the save fails.
 
 **RSVP flags — so you never seat a no-show**
 - The board loads *all* active guests, not just attendees, and tags each person's effective status. A party member **inherits the primary's** status: if the lead guest declined or hasn't responded, the member shows the same.
@@ -125,6 +127,7 @@ A mobile-first page for a printed QR code at the venue entrance.
 | Server actions (table CRUD, reorder, assign/unassign) | `app/admin/seating/actions.ts` |
 | Admin board (data fetch) | `app/admin/seating/page.tsx` |
 | Admin board (UI) | `app/admin/seating/SeatingManager.tsx` |
+| Click-to-seat picker | `app/admin/seating/SeatPicker.tsx` |
 | RSVP status logic (pure, unit-tested) | `lib/seating-status.ts` · `tests/unit/seating-status.test.ts` |
 | Guest-management integration | `app/admin/guests/page.tsx`, `GuestManager.tsx`, `actions.ts` |
 | Public finder | `app/seating/page.tsx`, `SeatFinder.tsx` |

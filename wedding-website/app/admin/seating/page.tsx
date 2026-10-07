@@ -62,7 +62,7 @@ export default async function SeatingPage() {
       <div className={styles.header}>
         <h1>Seating Chart</h1>
         <p className={styles.subtitle}>
-          Drag a guest — or a whole party — onto a table. On a phone, tap a guest then a table.
+          Drag a guest — or a whole party — onto a table, or click them to pick a table by name or number.
         </p>
       </div>
       <SeatingManager initialTables={tables} people={people} initialSeatingVisible={seatingVisible} />
