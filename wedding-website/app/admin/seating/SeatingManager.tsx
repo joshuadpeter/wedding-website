@@ -61,6 +61,11 @@ export default function SeatingManager({
   const [newName, setNewName] = useState('');
   const [newCap, setNewCap] = useState(8);
   const [editingId, setEditingId] = useState<string | null>(null);
+  // Inline edits straight from a board card: the name, and the capacity (seat count).
+  const [renaming, setRenaming] = useState<{ id: string; value: string } | null>(null);
+  const renameCancelled = useRef(false);
+  const [capEditing, setCapEditing] = useState<{ id: string; value: string } | null>(null);
+  const capCancelled = useRef(false);
   const [editName, setEditName] = useState('');
   const [editCap, setEditCap] = useState(8);
 
@@ -319,6 +324,44 @@ export default function SeatingManager({
     if (res.table) { setTables(prev => [...prev, res.table!]); setNewName(''); setNewCap(8); }
   };
   const startEdit = (t: SeatTable) => { setEditingId(t.id); setEditName(t.name); setEditCap(t.capacity); };
+  const startRename = (t: SeatTable) => { renameCancelled.current = false; setRenaming({ id: t.id, value: t.name }); };
+  const saveRename = async () => {
+    const r = renaming;
+    setRenaming(null);
+    // Esc unmounts the input, which can still fire blur — don't save then.
+    if (!r || renameCancelled.current) return;
+    const t = tables.find(x => x.id === r.id);
+    const name = r.value.trim();
+    if (!t || !name || name === t.name) return;
+    setTables(prev => prev.map(x => (x.id === t.id ? { ...x, name } : x))); // optimistic
+    const res = await updateTable(t.id, name, t.capacity);
+    if (res?.error) {
+      setTables(prev => prev.map(x => (x.id === t.id ? { ...x, name: t.name } : x)));
+      alert(res.error);
+    }
+  };
+
+  const startCapEdit = (t: SeatTable) => { capCancelled.current = false; setCapEditing({ id: t.id, value: String(t.capacity) }); };
+  const saveCap = async () => {
+    const c = capEditing;
+    setCapEditing(null);
+    if (!c || capCancelled.current) return;
+    const t = tables.find(x => x.id === c.id);
+    const cap = Math.floor(Number(c.value));
+    if (!t || !Number.isFinite(cap) || cap < 1 || cap === t.capacity) return;
+    const seated = occupancy[t.id] || 0;
+    if (cap < seated) {
+      alert(`${seated} ${seated === 1 ? 'person is' : 'people are'} seated at ${t.name}. Move some to another table before lowering it to ${cap}.`);
+      return;
+    }
+    setTables(prev => prev.map(x => (x.id === t.id ? { ...x, capacity: cap } : x))); // optimistic
+    const res = await updateTable(t.id, t.name, cap);
+    if (res?.error) {
+      setTables(prev => prev.map(x => (x.id === t.id ? { ...x, capacity: t.capacity } : x)));
+      alert(res.error);
+    }
+  };
+
   const saveEdit = async (id: string) => {
     const res = await updateTable(id, editName, editCap);
     if (res?.error) { alert(res.error); return; }
@@ -592,11 +635,58 @@ export default function SeatingManager({
                       onDragEnd={endDrag}
                       title="Drag to reorder tables"
                     >⋮⋮</span>
-                    <span className={styles.tableName}>{t.name}</span>
+                    {renaming?.id === t.id ? (
+                      <input
+                        autoFocus
+                        className={styles.tableNameInput}
+                        value={renaming.value}
+                        onChange={e => setRenaming({ id: t.id, value: e.target.value })}
+                        onFocus={e => e.currentTarget.select()}
+                        onKeyDown={e => {
+                          if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); }
+                          else if (e.key === 'Escape') { renameCancelled.current = true; setRenaming(null); }
+                        }}
+                        onBlur={saveRename}
+                        aria-label={`Rename ${t.name}`}
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        className={`${styles.tableName} ${styles.tableNameBtn}`}
+                        onClick={() => startRename(t)}
+                        title="Click to rename"
+                      >{t.name}</button>
+                    )}
                     {warnCount > 0 && (
                       <span className={styles.tableWarn} title={`${warnCount} seated but not attending`}>⚠ {warnCount}</span>
                     )}
-                    <span className={`${styles.occ} ${full ? styles.occFull : ''}`}>{occ}/{t.capacity}</span>
+                    {capEditing?.id === t.id ? (
+                      <span className={styles.capEdit}>
+                        {occ}/
+                        <input
+                          autoFocus
+                          type="number"
+                          min={Math.max(1, occ)}
+                          className={styles.capEditInput}
+                          value={capEditing.value}
+                          onChange={e => setCapEditing({ id: t.id, value: e.target.value })}
+                          onFocus={e => e.currentTarget.select()}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); }
+                            else if (e.key === 'Escape') { capCancelled.current = true; setCapEditing(null); }
+                          }}
+                          onBlur={saveCap}
+                          aria-label={`Seats at ${t.name}`}
+                        />
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className={`${styles.occ} ${styles.occBtn} ${full ? styles.occFull : ''}`}
+                        onClick={() => startCapEdit(t)}
+                        title="Click to change the number of seats"
+                      >{occ}/{t.capacity}</button>
+                    )}
                   </div>
                   <div className={styles.seats}>
                     {seated.length === 0 ? (
