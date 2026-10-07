@@ -9,7 +9,7 @@ needed.
 - **In guest management** — `/admin/guests`: each guest's table shows on their row and is editable in the guest's edit panel; the CSV import/export carries a `table` column.
 - **Public seat finder** — `/seating`: a mobile-first, searchable directory for a venue-entrance QR code.
 - **Personal seat** — each guest sees their own table on their RSVP confirmation, once the admin makes seating visible.
-- **Printable chart** — `/seating-chart`: a traditional, print-to-PDF chart of every table and its guests.
+- **Printable cards** — `/seating-chart`: 5 × 7 cards, one per page — a scan-to-find-your-seat QR card, then one card per table.
 
 ---
 
@@ -52,6 +52,8 @@ A two-panel board that shows the whole room at once — no data entry beyond nam
 - **Search** by name or party.
 - **Status filter chips** — `Attending`, `No RSVP`, `Not attending` (each with a live count). Any combination can be active; the default shows *Attending + No RSVP* so declined guests don't clutter the pool.
 
+**Editing from the board** — click a table's name on its card to rename it, or its `6/10` count to change the number of seats (Enter saves, Esc cancels). Capacity can't go below the number already seated. Both are also editable in *Manage tables*.
+
 **Assigning**
 - **Drag** a person onto a table. Drag a **party header** to seat the whole group in one motion. Drag between tables, or back to the pool to unseat (or use the `×` on a seat).
 - **Auto-scroll while dragging** — hold a person (or a table's `⋮⋮` handle) near the top or bottom edge of the window and the board scrolls, faster the closer you get, so tables below the fold are reachable.
@@ -66,7 +68,7 @@ A two-panel board that shows the whole room at once — no data entry beyond nam
 **Export, QR, print & visibility** (toolbar)
 - **Export CSV** — the current chart (Table, Guest, Type), including anyone unassigned.
 - **Venue QR** — generates a QR code to `/seating` for the entrance sign; downloadable as PNG.
-- **Print chart** — opens `/seating-chart`, the printable traditional chart (below).
+- **Print chart** — opens `/seating-chart`, the printable 5 × 7 seating cards (below).
 - **Seats hidden / Guests can see seats** — toggles whether guests see their own table on their RSVP confirmation. Off until you finalise the chart.
 
 ---
@@ -95,18 +97,26 @@ screens — but only after an admin turns on **"Guests can see seats"** on the b
 never revealed early. It shows a single **"Your Table"** when the whole attending
 party shares one table, otherwise a per-person list; only attending people appear.
 
-## Printable seating chart (`/seating-chart`)
+## Printable seating cards (`/seating-chart`)
 
-A traditional, print-ready chart of every table and its guests — reached from the
-board's **Print chart** button.
+Print-ready **5 × 7 in cards**, one per page, for an easel or table display —
+reached from the board's **Print chart** button.
 
+- **Card 1 — "Skip the line · Scan to find your seat"**: a large QR code to the
+  public seat finder (`/seating`), couple names and date. The QR uses the same base URL as guest QR codes
+  (`NEXT_PUBLIC_SITE_URL` → Vercel URL → `localhost:3000` in local dev), so check
+  it shows your real domain when printing from the live site.
+- **Then one card per table, in board order** (`sort_order` — reorder on the board
+  or in *Manage tables*). Lists only **attending** guests, alphabetized; tables with
+  nobody seated are skipped.
+- **Readable at a glance**: names step down in size with table size, and tables of
+  14+ switch to two columns, so every table fits on one card.
 - **Admin-only**: lives outside `/admin` for a clean, chrome-free page, so it runs
   its own auth check (redirects to `/login` if signed out); `noindex`.
-- Couple names + date header, tables in an elegant serif grid, each table kept
-  whole across page breaks (`break-inside: avoid`).
-- Lists only **attending** guests; tables with nobody seated are omitted.
-- **Print / Save as PDF** uses the browser's print dialog (`window.print()`), so the
-  output uses the site's fonts and scales to any number of tables.
+- **Printing**: *Print / Save as PDF* opens the browser's print dialog; the page
+  requests a 5 × 7 in page with no margins (the card has its own inset for printers
+  that can't print to the edge). Choose your printer's 5 × 7 paper size and set
+  scale to 100%.
 
 ## Public seat finder (`/seating`)
 
@@ -133,7 +143,7 @@ A mobile-first page for a printed QR code at the venue entrance.
 | Public finder | `app/seating/page.tsx`, `SeatFinder.tsx` |
 | Personal seat (RSVP) | `app/rsvp/[token]/page.tsx`, `RSVPClient.tsx` (`SeatingBlock`) |
 | Visibility toggle | `setSeatingVisibility` in `app/admin/seating/actions.ts` (`seating_visible` setting) |
-| Printable chart | `app/seating-chart/page.tsx`, `PrintButton.tsx` |
+| Printable cards | `app/seating-chart/page.tsx`, `PrintButton.tsx`, `seating-chart.module.css` |
 
 The person-status derivation (a member inheriting the primary's decline/pending) is
 the one piece of non-obvious logic; it lives in the pure `lib/seating-status.ts`
