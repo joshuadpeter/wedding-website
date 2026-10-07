@@ -1,12 +1,13 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   createTable, updateTable, deleteTable, reorderTables, assignSeat, unassignSeat,
   setSeatingVisibility, type PersonType,
 } from './actions';
 import type { RsvpStatus } from '@/lib/seating-status';
+import SeatPicker from './SeatPicker';
 import styles from './seating.module.css';
 
 export type { RsvpStatus };
@@ -41,7 +42,8 @@ export default function SeatingManager({
   const [seatingVisible, setSeatingVisibleState] = useState(initialSeatingVisible);
 
   const [search, setSearch] = useState('');
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  // Click-to-seat picker: who is being placed, and the element it opened from.
+  const [picker, setPicker] = useState<{ keys: string[]; title: string; subtitle?: string; anchor: DOMRect } | null>(null);
   const [manageOpen, setManageOpen] = useState(initialTables.length === 0);
   // Which RSVP statuses show in the "To be seated" pool (multi-select). Declined
   // is off by default so you don't accidentally seat someone who isn't coming.
@@ -133,7 +135,7 @@ export default function SeatingManager({
       .map(k => people.find(p => p.key === k))
       .filter((p): p is SeatPerson => !!p);
     const incoming = persons.filter(p => p.tableId !== tableId);
-    if (incoming.length === 0) { setSelectedKey(null); return; }
+    if (incoming.length === 0) return;
 
     if (tableId) {
       const t = tables.find(x => x.id === tableId);
@@ -145,7 +147,6 @@ export default function SeatingManager({
     const prev = new Map(persons.map(p => [p.key, p.tableId]));
     const keySet = new Set(keys);
     setPeople(ps => ps.map(p => (keySet.has(p.key) ? { ...p, tableId } : p)));
-    setSelectedKey(null);
 
     for (const p of incoming) {
       const res = tableId
@@ -158,8 +159,52 @@ export default function SeatingManager({
     }
   };
 
+  /* ── Auto-scroll while dragging ──
+     The admin page scrolls inside <main>, not the window, and browsers don't
+     reliably auto-scroll an inner panel during a native drag — so tables below
+     the fold were unreachable. While a drag is live, hovering near the top or
+     bottom edge of the scrolling panel scrolls it, faster the closer you get. */
+  const boardRef = useRef<HTMLDivElement>(null);
+  const scrollY = useRef<number | null>(null);
+  const scrollFrame = useRef<number | null>(null);
+
+  const trackDragY = useCallback((e: DragEvent) => { scrollY.current = e.clientY; }, []);
+  const stopAutoScroll = useCallback(() => {
+    if (scrollFrame.current !== null) cancelAnimationFrame(scrollFrame.current);
+    scrollFrame.current = null;
+    scrollY.current = null;
+    document.removeEventListener('dragover', trackDragY);
+  }, [trackDragY]);
+
+  const startAutoScroll = () => {
+    stopAutoScroll();
+    let el: HTMLElement | null = boardRef.current?.parentElement ?? null;
+    while (el && !(/(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight)) {
+      el = el.parentElement;
+    }
+    const scroller = el ?? (document.scrollingElement as HTMLElement);
+    document.addEventListener('dragover', trackDragY);
+    const ZONE = 90, MAX = 22;
+    const tick = () => {
+      const y = scrollY.current;
+      if (y !== null) {
+        const r = scroller === document.scrollingElement
+          ? { top: 0, bottom: window.innerHeight }
+          : scroller.getBoundingClientRect();
+        const top = Math.max(r.top, 0), bottom = Math.min(r.bottom, window.innerHeight);
+        if (y < top + ZONE) scroller.scrollTop -= Math.ceil(MAX * (1 - Math.max(0, y - top) / ZONE));
+        else if (y > bottom - ZONE) scroller.scrollTop += Math.ceil(MAX * (1 - Math.max(0, bottom - y) / ZONE));
+      }
+      scrollFrame.current = requestAnimationFrame(tick);
+    };
+    scrollFrame.current = requestAnimationFrame(tick);
+  };
+  useEffect(() => stopAutoScroll, [stopAutoScroll]);
+
   /* ── Drag handlers ── */
   const startDrag = (keys: string[], e: React.DragEvent) => {
+    setPicker(null);
+    startAutoScroll();
     dragMode.current = 'person';
     dragKeys.current = keys;
     setDraggingKeys(keys);
@@ -167,12 +212,15 @@ export default function SeatingManager({
     e.dataTransfer.setData('text/plain', keys.join(','));
   };
   const startTableDrag = (id: string, e: React.DragEvent) => {
+    setPicker(null);
+    startAutoScroll();
     dragMode.current = 'table';
     dragTableId.current = id;
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', id);
   };
   const endDrag = () => {
+    stopAutoScroll();
     dragMode.current = null; dragKeys.current = []; dragTableId.current = null;
     setDraggingKeys([]); setDropTarget(null); setReorderTarget(null); setPoolHot(false);
   };
@@ -217,9 +265,25 @@ export default function SeatingManager({
     if (res?.error) { setTables(prev); alert(res.error); }
   };
 
-  /* ── Tap-to-assign fallback ── */
-  const tapChip = (key: string) => setSelectedKey(cur => (cur === key ? null : key));
-  const tapTable = (t: SeatTable) => { if (selectedKey) movePeople([selectedKey], t.id); };
+  /* ── Click-to-seat ── */
+  const openPicker = (keys: string[], title: string, subtitle: string | undefined, el: HTMLElement) =>
+    setPicker({ keys, title, subtitle, anchor: el.getBoundingClientRect() });
+  const closePicker = useCallback(() => setPicker(null), []);
+  // Keyboard access for the clickable chips (they're divs so they can be draggable).
+  const activateKeys = (e: React.KeyboardEvent, open: () => void) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+  };
+
+  const pickerPeople = useMemo(
+    () => (picker ? people.filter(p => picker.keys.includes(p.key)) : []),
+    [picker, people],
+  );
+  const pickerCurrent = pickerPeople.length && pickerPeople.every(p => p.tableId === pickerPeople[0].tableId)
+    ? pickerPeople[0].tableId : null;
+  const incomingFor = useCallback(
+    (tableId: string) => pickerPeople.filter(p => p.tableId !== tableId).length,
+    [pickerPeople],
+  );
 
   /* ── Table CRUD ── */
   const handleAddTable = async () => {
@@ -360,7 +424,7 @@ export default function SeatingManager({
       )}
 
       {/* ── Board ── */}
-      <div className={styles.board}>
+      <div className={styles.board} ref={boardRef}>
         {/* Pool */}
         <aside
           className={`${styles.pool} ${poolHot ? styles.poolHot : ''}`}
@@ -414,7 +478,12 @@ export default function SeatingManager({
                       draggable
                       onDragStart={e => startDrag(partyKeys, e)}
                       onDragEnd={endDrag}
-                      title="Drag to seat the whole party"
+                      onClick={e => openPicker(partyKeys, party, `${members.length} ${members.length === 1 ? 'person' : 'people'}`, e.currentTarget)}
+                      onKeyDown={e => activateKeys(e, () => openPicker(partyKeys, party, `${members.length} ${members.length === 1 ? 'person' : 'people'}`, e.currentTarget))}
+                      role="button"
+                      tabIndex={0}
+                      aria-haspopup="dialog"
+                      title="Click to choose a table for the whole party, or drag it onto one"
                     >
                       <span className={styles.grip}>⋮⋮</span>
                       <span className={styles.partyName}>{party}</span>
@@ -424,12 +493,17 @@ export default function SeatingManager({
                       {members.map(p => (
                         <div
                           key={p.key}
-                          className={`${styles.chip} ${selectedKey === p.key ? styles.chipSelected : ''} ${draggingKeys.includes(p.key) ? styles.chipDragging : ''} ${p.status !== 'attending' ? styles.chipFlagged : ''}`}
+                          className={`${styles.chip} ${picker?.keys.length === 1 && picker.keys[0] === p.key ? styles.chipSelected : ''} ${draggingKeys.includes(p.key) ? styles.chipDragging : ''} ${p.status !== 'attending' ? styles.chipFlagged : ''}`}
                           style={{ ['--pc' as string]: color }}
                           draggable
                           onDragStart={e => startDrag([p.key], e)}
                           onDragEnd={endDrag}
-                          onClick={() => tapChip(p.key)}
+                          onClick={e => openPicker([p.key], p.name, `Party: ${party}`, e.currentTarget)}
+                          onKeyDown={e => activateKeys(e, () => openPicker([p.key], p.name, `Party: ${party}`, e.currentTarget))}
+                          role="button"
+                          tabIndex={0}
+                          aria-haspopup="dialog"
+                          title="Click to choose a table, or drag onto one"
                         >
                           <span className={styles.dot} />
                           <span className={styles.chipName}>{p.name}</span>
@@ -461,11 +535,10 @@ export default function SeatingManager({
               return (
                 <div
                   key={t.id}
-                  className={`${styles.table} ${occ === 0 ? styles.tableEmpty : ''} ${hot ? (dropTarget!.ok ? styles.dropOk : styles.dropBad) : ''} ${flash ? styles.dropBad : ''} ${reorderHot ? styles.reorderHot : ''} ${selectedKey ? styles.tableTappable : ''}`}
+                  className={`${styles.table} ${occ === 0 ? styles.tableEmpty : ''} ${hot ? (dropTarget!.ok ? styles.dropOk : styles.dropBad) : ''} ${flash ? styles.dropBad : ''} ${reorderHot ? styles.reorderHot : ''}`}
                   onDragOver={e => overTable(t, e)}
                   onDragLeave={() => { setDropTarget(null); setReorderTarget(cur => (cur === t.id ? null : cur)); }}
                   onDrop={e => dropOnTable(t, e)}
-                  onClick={() => tapTable(t)}
                 >
                   <div className={styles.tableHead}>
                     <span
@@ -488,11 +561,17 @@ export default function SeatingManager({
                       seated.map(p => (
                         <div
                           key={p.key}
-                          className={`${styles.seat} ${p.status !== 'attending' ? styles.seatWarn : ''}`}
+                          className={`${styles.seat} ${p.status !== 'attending' ? styles.seatWarn : ''} ${picker?.keys.length === 1 && picker.keys[0] === p.key ? styles.chipSelected : ''}`}
                           style={{ ['--pc' as string]: partyColor[p.partyName] }}
                           draggable
                           onDragStart={e => startDrag([p.key], e)}
                           onDragEnd={endDrag}
+                          onClick={e => openPicker([p.key], p.name, `Party: ${p.partyName} · ${t.name}`, e.currentTarget)}
+                          onKeyDown={e => { if (e.target === e.currentTarget) activateKeys(e, () => openPicker([p.key], p.name, `Party: ${p.partyName} · ${t.name}`, e.currentTarget)); }}
+                          role="button"
+                          tabIndex={0}
+                          aria-haspopup="dialog"
+                          title="Click to change table, or drag to another"
                         >
                           <span className={styles.dot} />
                           <span className={styles.chipName}>{p.name}</span>
@@ -512,6 +591,21 @@ export default function SeatingManager({
           )}
         </section>
       </div>
+
+      {picker && (
+        <SeatPicker
+          anchor={picker.anchor}
+          title={picker.title}
+          subtitle={picker.subtitle}
+          tables={tables}
+          occupancy={occupancy}
+          incomingFor={incomingFor}
+          currentTableId={pickerCurrent}
+          canUnseat={pickerPeople.some(p => p.tableId)}
+          onPick={tableId => { const keys = picker.keys; setPicker(null); movePeople(keys, tableId); }}
+          onClose={closePicker}
+        />
+      )}
 
       {/* ── Venue QR modal ── */}
       {qrDataUrl && (
