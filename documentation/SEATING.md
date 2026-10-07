@@ -44,9 +44,10 @@ A two-panel board that shows the whole room at once — no data entry beyond nam
 **Manage tables** (collapsible panel)
 - Add tables with a name and capacity; rename, re-capacity, or delete them.
 - Live occupancy (`6/8`) per table.
-- **Reorder** table cards by dragging the `⋮⋮` handle in a card's header. Order persists to `sort_order` and drives every table list (board, guest-management dropdowns, public finder).
+- **Reorder** tables by dragging one onto another in the *Manage tables* list — every table is in view there, so moving the last to the first is a short drag — or by the `⋮⋮` handle in a board card's header. **Sort by name** orders them in one click, numbers in numeric order (`Table 2` before `Table 10`); it asks first, since it replaces the current order. Order persists to `sort_order` and drives every table list (board, guest-management dropdowns, public finder).
 
 **To be seated** (left pool)
+- **Follows you as you scroll** — the column stays in view down the whole board (capped at the window height; the guest list scrolls inside it), so a far table is always a short drag away.
 - Everyone not yet seated, **grouped by party** and **color-coded** so a split party is obvious at a glance.
 - **Search** by name or party.
 - **Status filter chips** — `Attending`, `No RSVP`, `Not attending` (each with a live count). Any combination can be active; the default shows *Attending + No RSVP* so declined guests don't clutter the pool.

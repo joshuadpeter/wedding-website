@@ -71,6 +71,7 @@ export default function SeatingManager({
   const dragKeys = useRef<string[]>([]);
   const dragTableId = useRef<string | null>(null);
   const [draggingKeys, setDraggingKeys] = useState<string[]>([]);
+  const [draggingTableId, setDraggingTableId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<{ id: string; ok: boolean } | null>(null);
   const [reorderTarget, setReorderTarget] = useState<string | null>(null);
   const [poolHot, setPoolHot] = useState(false);
@@ -216,13 +217,14 @@ export default function SeatingManager({
     startAutoScroll();
     dragMode.current = 'table';
     dragTableId.current = id;
+    setDraggingTableId(id);
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', id);
   };
   const endDrag = () => {
     stopAutoScroll();
     dragMode.current = null; dragKeys.current = []; dragTableId.current = null;
-    setDraggingKeys([]); setDropTarget(null); setReorderTarget(null); setPoolHot(false);
+    setDraggingKeys([]); setDraggingTableId(null); setDropTarget(null); setReorderTarget(null); setPoolHot(false);
   };
 
   const overTable = (t: SeatTable, e: React.DragEvent) => {
@@ -263,6 +265,31 @@ export default function SeatingManager({
     setTables(next);
     const res = await reorderTables(next.map(t => t.id));
     if (res?.error) { setTables(prev); alert(res.error); }
+  };
+
+  // One-click "Table 1, Table 2 … Table 10" order (numeric-aware, case-insensitive).
+  const sortTablesByName = async () => {
+    const prev = tables;
+    const next = [...tables].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+    if (next.every((t, i) => t.id === prev[i].id)) return;
+    if (!confirm('Sort all tables by name? This replaces the current order.')) return;
+    setTables(next);
+    const res = await reorderTables(next.map(t => t.id));
+    if (res?.error) { setTables(prev); alert(res.error); }
+  };
+
+  // Reordering from the compact "Manage tables" list, where every table is in
+  // view at once — no long drag down the board.
+  const overManageRow = (t: SeatTable, e: React.DragEvent) => {
+    if (dragMode.current !== 'table' || dragTableId.current === t.id) return;
+    e.preventDefault();
+    setReorderTarget(t.id);
+  };
+  const dropOnManageRow = (t: SeatTable, e: React.DragEvent) => {
+    e.preventDefault();
+    const from = dragTableId.current;
+    endDrag();
+    if (from) reorderTable(from, t.id);
   };
 
   /* ── Click-to-seat ── */
@@ -397,10 +424,26 @@ export default function SeatingManager({
               onChange={e => setNewCap(+e.target.value)} aria-label="Capacity" />
             <button className={styles.addBtn} onClick={handleAddTable}>+ Add table</button>
           </div>
+          {tables.length > 1 && (
+            <div className={styles.manageHint}>
+              <span>Drag a table onto another to take its place.</span>
+              <button type="button" className={styles.smallBtnGhost} onClick={sortTablesByName}>Sort by name</button>
+            </div>
+          )}
           {tables.length > 0 && (
             <ul className={styles.manageList}>
               {tables.map(t => (
-                <li key={t.id} className={styles.manageRow}>
+                <li
+                  key={t.id}
+                  className={`${styles.manageRow} ${editingId !== t.id ? styles.manageRowDraggable : ''} ${draggingTableId === t.id ? styles.chipDragging : ''} ${reorderTarget === t.id ? styles.manageRowHot : ''}`}
+                  draggable={editingId !== t.id}
+                  onDragStart={e => startTableDrag(t.id, e)}
+                  onDragEnd={endDrag}
+                  onDragOver={e => overManageRow(t, e)}
+                  onDragLeave={() => setReorderTarget(cur => (cur === t.id ? null : cur))}
+                  onDrop={e => dropOnManageRow(t, e)}
+                  title={editingId !== t.id ? 'Drag onto another table to reorder' : undefined}
+                >
                   {editingId === t.id ? (
                     <div className={styles.tableEdit}>
                       <input className={styles.input} value={editName} onChange={e => setEditName(e.target.value)} />
@@ -410,6 +453,7 @@ export default function SeatingManager({
                     </div>
                   ) : (
                     <>
+                      <span className={styles.grip} aria-hidden="true">⋮⋮</span>
                       <span className={styles.manageName}>{t.name}</span>
                       <span className={styles.occ}>{occupancy[t.id] || 0}/{t.capacity}</span>
                       <button className={styles.iconBtn} title="Rename / capacity" onClick={() => startEdit(t)}>✏️</button>
