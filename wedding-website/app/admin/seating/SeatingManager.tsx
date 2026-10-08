@@ -8,6 +8,8 @@ import {
 } from './actions';
 import type { RsvpStatus } from '@/lib/seating-status';
 import SeatPicker from './SeatPicker';
+import VenuePagePanel from './VenuePagePanel';
+import { EMPTY_VENUE_PAGE, type VenuePageSettings } from '@/lib/venue-page';
 import styles from './seating.module.css';
 
 export type { RsvpStatus };
@@ -32,10 +34,12 @@ export default function SeatingManager({
   initialTables,
   people: initialPeople,
   initialSeatingVisible = false,
+  initialVenuePage = EMPTY_VENUE_PAGE,
 }: {
   initialTables: SeatTable[];
   people: SeatPerson[];
   initialSeatingVisible?: boolean;
+  initialVenuePage?: VenuePageSettings;
 }) {
   const [tables, setTables] = useState<SeatTable[]>(initialTables);
   const [people, setPeople] = useState<SeatPerson[]>(initialPeople);
@@ -45,6 +49,7 @@ export default function SeatingManager({
   // Click-to-seat picker: who is being placed, and the element it opened from.
   const [picker, setPicker] = useState<{ keys: string[]; title: string; subtitle?: string; anchor: DOMRect } | null>(null);
   const [manageOpen, setManageOpen] = useState(initialTables.length === 0);
+  const [venueOpen, setVenueOpen] = useState(false);
   // Which RSVP statuses show in the "To be seated" pool (multi-select). Declined
   // is off by default so you don't accidentally seat someone who isn't coming.
   const [statusFilter, setStatusFilter] = useState<Set<RsvpStatus>>(
@@ -436,6 +441,9 @@ export default function SeatingManager({
         <button className={styles.toolBtn} onClick={handleExportCsv} disabled={people.length === 0}>⬇ Export CSV</button>
         <Link href="/seating-chart" target="_blank" className={styles.toolBtn}>🖨 Print chart</Link>
         <button className={styles.toolBtn} onClick={handleVenueQr}>🔗 Venue QR</button>
+        <button className={styles.toolBtn} onClick={() => setVenueOpen(o => !o)} aria-expanded={venueOpen}>
+          {venueOpen ? 'Hide venue page' : 'Venue page'}
+        </button>
         <div className={`${styles.visToggle} ${seatingVisible ? styles.visToggleOn : ''}`}>
           <span className={styles.visLabel}>Guests can see seats</span>
           <button
@@ -451,6 +459,9 @@ export default function SeatingManager({
           <span className={styles.visState}>{seatingVisible ? 'On' : 'Off'}</span>
         </div>
       </div>
+
+      {/* ── Venue QR page settings (collapsible) ── */}
+      {venueOpen && <VenuePagePanel initial={initialVenuePage} />}
 
       {/* ── Manage tables (collapsible) ── */}
       {manageOpen && (

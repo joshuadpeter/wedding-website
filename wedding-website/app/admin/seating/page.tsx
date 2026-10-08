@@ -1,12 +1,13 @@
 import { createClient } from '@/utils/supabase/server';
 import { guestSeatingStatus, memberSeatingStatus } from '@/lib/seating-status';
+import { parseVenuePage, VENUE_PAGE_SECTION } from '@/lib/venue-page';
 import SeatingManager, { type SeatPerson, type SeatTable } from './SeatingManager';
 import styles from './seating.module.css';
 
 export default async function SeatingPage() {
   const supabase = await createClient();
 
-  const [tablesRes, guestsRes, assignmentsRes, visibilityRes] = await Promise.all([
+  const [tablesRes, guestsRes, assignmentsRes, visibilityRes, venueRes] = await Promise.all([
     supabase.from('seating_tables').select('id, name, capacity, sort_order').order('sort_order').order('created_at'),
     // Load ALL active guests (not just attending) so the board can flag people who
     // declined or haven't responded — avoids seating someone who won't attend.
@@ -17,6 +18,7 @@ export default async function SeatingPage() {
       .order('last_name'),
     supabase.from('seat_assignments').select('table_id, guest_id, guest_member_id'),
     supabase.from('wedding_info').select('content').eq('section', 'seating_visible').maybeSingle(),
+    supabase.from('wedding_info').select('content').eq('section', VENUE_PAGE_SECTION).maybeSingle(),
   ]);
 
   const seatingVisible = visibilityRes.data?.content === 'true';
@@ -65,7 +67,12 @@ export default async function SeatingPage() {
           Drag a guest — or a whole party — onto a table, or click them to pick a table by name or number.
         </p>
       </div>
-      <SeatingManager initialTables={tables} people={people} initialSeatingVisible={seatingVisible} />
+      <SeatingManager
+        initialTables={tables}
+        people={people}
+        initialSeatingVisible={seatingVisible}
+        initialVenuePage={parseVenuePage(venueRes.data?.content)}
+      />
     </div>
   );
 }

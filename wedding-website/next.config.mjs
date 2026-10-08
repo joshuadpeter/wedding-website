@@ -11,7 +11,8 @@ const csp = [
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
-  "img-src 'self' data: blob: https://*.supabase.co",
+  // Dev also allows the local Supabase stack's storage (http://127.0.0.1:54321).
+  `img-src 'self' data: blob: https://*.supabase.co${isDev ? ' http://127.0.0.1:54321' : ''}`,
   "connect-src 'self' https://*.supabase.co",
   "frame-src https://www.google.com https://maps.google.com https://google.com",
   "frame-ancestors 'none'",

@@ -149,6 +149,33 @@
   border-radius: var(--radius-pill, 999px);
 }
 .manageName { font-weight: 600; color: var(--color-text); }
+
+/* ── Venue page panel ── */
+.venueHead { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+.venueIntro { color: var(--color-text-soft); font-size: var(--text-sm, 0.85rem); }
+.venueGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--space-md); margin-top: var(--space-md); }
+.venueBlock { display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-start; }
+.venueTitle { font-size: var(--text-base); font-weight: 700; color: var(--color-text-heading); }
+.venueHint { font-size: 0.8rem; color: var(--color-text-soft); }
+.venueEmpty { font-size: 0.85rem; color: var(--color-text-soft); font-style: italic; padding: 0.4rem 0; }
+.venueThumb {
+  max-width: 100%; max-height: 220px; object-fit: contain;
+  border: 1px solid var(--color-silver-30); border-radius: var(--radius-sm);
+  background: var(--color-silver-10);
+}
+.venueLabel { display: flex; flex-direction: column; gap: 0.3rem; width: 100%; font-size: 0.82rem; font-weight: 600; color: var(--color-text); }
+.venueLabel .input { width: 100%; font-weight: 400; }
+.venueTextarea {
+  width: 100%; resize: vertical; font-weight: 400;
+  padding: 0.55rem 0.7rem; border: 1px solid var(--color-silver-40); border-radius: var(--radius-sm);
+  font-family: inherit; font-size: var(--text-base); color: var(--color-text); background: var(--color-bg);
+}
+.venueTextarea:focus { outline: none; border-color: var(--color-accent); box-shadow: 0 0 0 2px var(--color-accent-light); }
+.venueActions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.2rem; }
+.venueActions button:disabled { opacity: 0.55; cursor: not-allowed; }
+.venueOk, .venueError { margin-top: var(--space-sm); font-size: 0.85rem; font-weight: 600; }
+.venueOk { color: #2f6b47; }
+.venueError { color: #a12a2a; }
 .manageRowDraggable { cursor: grab; user-select: none; }
 .manageRowDraggable:active { cursor: grabbing; }
 .manageRowHot { border-color: var(--color-accent); border-style: dashed; background: var(--color-accent-light); }

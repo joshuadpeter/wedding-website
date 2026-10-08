@@ -2,6 +2,8 @@
 
 import { requireAuth } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
+import { safeHttpsUrl } from '@/lib/safe-url';
+import { VENUE_PAGE_SECTION, ownStorageUrl, type VenuePageSettings } from '@/lib/venue-page';
 
 export type SeatingActionState = { success?: boolean; error?: string } | null;
 export type SeatingTable = { id: string; name: string; capacity: number };
@@ -136,5 +138,40 @@ export async function unassignSeat(personType: PersonType, personId: string): Pr
   const { error } = await supabase.from('seat_assignments').delete().eq(colFor(personType), personId);
   if (error) return { error: error.message };
   revalidatePath('/admin', 'layout');
+  return { success: true };
+}
+
+/* ── Venue QR page (/seating) ────────────────────────────── */
+
+export async function saveVenuePage(settings: VenuePageSettings): Promise<SeatingActionState> {
+  const { supabase } = await requireAuth();
+  let content: VenuePageSettings;
+  try {
+    const layoutUrl = settings.layoutUrl.trim();
+    if (layoutUrl && !ownStorageUrl(layoutUrl)) throw new Error('Upload the room layout picture here rather than linking to it.');
+    const photosUrl = settings.photosUrl.trim();
+    if (photosUrl && !safeHttpsUrl(photosUrl)) throw new Error('The photo link must be a full https:// link.');
+    content = {
+      layoutUrl,
+      photosUrl,
+      photosMessage: settings.photosMessage.trim().slice(0, 300),
+    };
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  const { error } = await supabase
+    .from('wedding_info')
+    .upsert(
+      {
+        section: VENUE_PAGE_SECTION,
+        title: 'Venue Page',
+        content: JSON.stringify(content),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'section' },
+    );
+  if (error) return { error: error.message };
+  revalidatePath('/admin', 'layout');
+  revalidatePath('/seating');
   return { success: true };
 }
