@@ -7,7 +7,7 @@ needed.
 
 - **Admin board** — `/admin/seating`: a drag-and-drop chart of the whole room.
 - **In guest management** — `/admin/guests`: each guest's table shows on their row and is editable in the guest's edit panel; the CSV import/export carries a `table` column.
-- **Public seat finder** — `/seating`: a mobile-first, searchable directory for a venue-entrance QR code.
+- **Venue page** — `/seating`: the venue-entrance QR page — tabs for Seating (search), Seating chart (room layout), Gifting and Photos.
 - **Personal seat** — each guest sees their own table on their RSVP confirmation, once the admin makes seating visible.
 - **Printable cards** — `/seating-chart`: 5 × 7 cards, one per page — a scan-to-find-your-seat QR card, then one card per table.
 
@@ -118,14 +118,30 @@ reached from the board's **Print chart** button.
   that can't print to the edge). Choose your printer's 5 × 7 paper size and set
   scale to 100%.
 
-## Public seat finder (`/seating`)
+## Venue page (`/seating`)
 
-A mobile-first page for a printed QR code at the venue entrance.
+The page behind the venue-entrance QR code. A pill switcher at the top offers up
+to four tabs; each one only appears when it has something to show, and the chosen
+tab is kept in the address (`?tab=chart|gifting|photos`) so a refresh stays put.
+
+| Tab | Shows | Hidden when |
+|:----|:------|:------------|
+| **Seating** (default) | Search your name → your table, with the full directory by table below | never |
+| **Seating chart** | The room layout picture; tap to open it full size and pinch-zoom | no layout picture uploaded |
+| **Gifting** | The homepage gifting message (incl. bank details — a deliberate choice for this page) and the payment-link button | gifting is switched off in Settings |
+| **Photos** | "Share Your Photos" card linking to your shared album, then the homepage gallery (same component, animations and lightbox) | no album link **and** an empty gallery |
+
+**Configure it** on the admin seating board → **Venue page**: upload/replace/remove
+the room layout picture (stored in the `wedding-photos` bucket; only pictures from
+your own storage are accepted), and set the album link and the short message above
+its button. Stored as JSON in `wedding_info` under section `venue_page` — no
+migration.
+
+Seating data rules are unchanged:
 
 - **Server-rendered** via the service-role client; `force-dynamic` so it always reflects last-minute changes.
-- **Searchable** — a guest types their name and sees their table; with the box empty it shows the full directory grouped by table.
 - Lists **only attending** people (from the confirmed guest list) and **only** names + table.
-- **`noindex, nofollow`** — the guest list is public by this model but must never be indexed. Shows a friendly empty state until seating exists.
+- **`noindex, nofollow`** — the guest list (and now the gifting details) are public by this model but must never be indexed. Shows a friendly empty state until seating exists.
 
 ---
 
@@ -140,7 +156,7 @@ A mobile-first page for a printed QR code at the venue entrance.
 | Click-to-seat picker | `app/admin/seating/SeatPicker.tsx` |
 | RSVP status logic (pure, unit-tested) | `lib/seating-status.ts` · `tests/unit/seating-status.test.ts` |
 | Guest-management integration | `app/admin/guests/page.tsx`, `GuestManager.tsx`, `actions.ts` |
-| Public finder | `app/seating/page.tsx`, `SeatFinder.tsx` |
+| Venue page (tabs) | `app/seating/page.tsx`, `VenueTabs.tsx`, `SeatFinder.tsx`; settings `lib/venue-page.ts`, `app/admin/seating/VenuePagePanel.tsx`, `saveVenuePage` in `actions.ts` |
 | Personal seat (RSVP) | `app/rsvp/[token]/page.tsx`, `RSVPClient.tsx` (`SeatingBlock`) |
 | Visibility toggle | `setSeatingVisibility` in `app/admin/seating/actions.ts` (`seating_visible` setting) |
 | Printable cards | `app/seating-chart/page.tsx`, `PrintButton.tsx`, `seating-chart.module.css` |

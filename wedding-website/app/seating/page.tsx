@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
 import { supabaseAdmin } from '@/lib/supabase';
 import { getWeddingMeta } from '@/lib/wedding-meta';
-import SeatFinder, { type FinderTable, type FinderPerson } from './SeatFinder';
+import { safeHttpsUrl } from '@/lib/safe-url';
+import { parseVenuePage, VENUE_PAGE_SECTION, VENUE_TABS, type VenueTab } from '@/lib/venue-page';
+import type { FinderTable, FinderPerson } from './SeatFinder';
+import VenueTabs from './VenueTabs';
 import styles from './seating-public.module.css';
 
 // The full guest list is intentionally public under the chosen venue-QR model,
@@ -14,12 +17,14 @@ export const metadata: Metadata = {
 // Always render fresh — seating can change right up to the day of the event.
 export const dynamic = 'force-dynamic';
 
-export default async function PublicSeatingPage() {
+export default async function PublicSeatingPage(props: { searchParams: Promise<{ tab?: string }> }) {
+  const { tab } = await props.searchParams;
+  const initialTab: VenueTab = VENUE_TABS.includes(tab as VenueTab) ? (tab as VenueTab) : 'seating';
   const meta = await getWeddingMeta();
 
   // Read via the service role (no anon DB access). Only names + table are exposed —
   // never email/phone/dietary/notes.
-  const [tablesRes, guestsRes, assignmentsRes] = await Promise.all([
+  const [tablesRes, guestsRes, assignmentsRes, infoRes] = await Promise.all([
     supabaseAdmin
       .from('seating_tables')
       .select('id, name, capacity, sort_order')
@@ -31,7 +36,32 @@ export default async function PublicSeatingPage() {
       .eq('rsvp_status', 'attending')
       .eq('is_active', true),
     supabaseAdmin.from('seat_assignments').select('table_id, guest_id, guest_member_id'),
+    supabaseAdmin
+      .from('wedding_info')
+      .select('section, content')
+      .in('section', ['gifting', 'gallery', VENUE_PAGE_SECTION]),
   ]);
+  const info = new Map((infoRes.data || []).map(r => [r.section, r.content]));
+
+  // Venue-page extras (each tab hides itself when it has nothing to show).
+  const venue = parseVenuePage(info.get(VENUE_PAGE_SECTION));
+
+  // Gifting: shown here whenever it's switched on in Settings — the couple chose
+  // to show the full message (bank details included) on this public page.
+  let gifting: { heading: string; message: string; paymentLink: string } | null = null;
+  try {
+    const g = JSON.parse(info.get('gifting') || '{}');
+    if (g.visible && (g.message || g.paymentLink)) {
+      gifting = { heading: g.heading || 'Gifts & Registry', message: g.message || '', paymentLink: safeHttpsUrl(g.paymentLink) };
+    }
+  } catch { /* hidden if malformed */ }
+
+  // Gallery: the same photos as the homepage gallery (already public there).
+  let galleryPhotos: { url: string; caption?: string }[] = [];
+  try {
+    const parsed = JSON.parse(info.get('gallery') || '[]');
+    if (Array.isArray(parsed)) galleryPhotos = parsed.filter(p => p && typeof p.url === 'string' && p.url);
+  } catch { /* empty gallery */ }
 
   // person key ("guest:<id>" | "member:<id>") → table id
   const assignedTable = new Map<string, string>();
@@ -75,15 +105,17 @@ export default async function PublicSeatingPage() {
     <main className={styles.page}>
       <header className={styles.header}>
         {meta.configured && <p className={styles.couple}>{meta.coupleNames}</p>}
-        <h1 className={styles.title}>Find Your Seat</h1>
-        <p className={styles.subtitle}>Search for your name to see your table.</p>
       </header>
-
-      {totalSeated === 0 ? (
-        <p className={styles.empty}>Seating hasn&apos;t been arranged yet. Please check back closer to the day.</p>
-      ) : (
-        <SeatFinder tables={tables} totalSeated={totalSeated} />
-      )}
+      <VenueTabs
+        initialTab={initialTab}
+        tables={tables}
+        totalSeated={totalSeated}
+        layoutUrl={venue.layoutUrl}
+        gifting={gifting}
+        photosUrl={venue.photosUrl}
+        photosMessage={venue.photosMessage}
+        galleryPhotos={galleryPhotos}
+      />
     </main>
   );
 }
